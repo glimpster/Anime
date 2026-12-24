@@ -1,0 +1,9 @@
+[package]
+name = "kagami"
+version.workspace = true
+edition.workspace = true
+description = "KAGAMI, a dark anime short film rendered with genga."
+
+[dependencies]
+genga = { path = "../genga" }
+rayon = "1.10"

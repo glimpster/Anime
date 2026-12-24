@@ -1,0 +1,521 @@
+KAGAMI – PRODUCTION SCRIPT, ACT I
+A dark anime short film. 47 clips, about 5 minutes in total.
+
+==================================================
+MASTER INSTRUCTIONS FOR THE VIDEO AI – READ FIRST
+==================================================
+
+YOUR TASK
+You are producing this film clip by clip, in the order listed below. Generate exactly ONE clip per request. Never combine several clips into one video. Before each video, write one short line saying which clip you are producing, for example: "Now producing CLIP 1.3".
+
+HOW I WILL TALK TO YOU
+- "START" = produce CLIP 1.1.
+- "NEXT" = produce the next clip in the list after the last one you produced.
+- "REDO" = produce the same clip again, following its block more closely.
+- "CLIP 2.4" (any number) = produce exactly that clip.
+
+GLOBAL RULES – THEY APPLY TO EVERY CLIP
+1. LOOK: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, realistic proportions, subdued expressions. Keep the look identical across all clips.
+2. SHOTS: every clip is one single continuous shot without scene cuts, roughly the length given in its header.
+3. SPOKEN LANGUAGE: all dialogue and voice-over is spoken in JAPANESE. The Japanese line in each clip is AUDIO ONLY.
+4. SUBTITLES ARE ENGLISH – THIS IS THE MOST IMPORTANT RULE:
+   - Whenever someone speaks, show the ENGLISH sentence given in "ON-SCREEN SUBTITLE – ENGLISH ONLY", word for word.
+   - Never write Japanese characters (kana or kanji) on screen. Never turn the Japanese dialogue into subtitles. Never show both languages.
+   - Subtitle style: bright yellow letters with a thin black outline, centered at the bottom of the frame, visible only while the line is spoken.
+   - If a clip says "ON-SCREEN SUBTITLE: none", show no subtitles at all.
+5. OTHER TEXT: besides the English subtitle, only text that the VISUAL line explicitly names may appear (for example a sign, a file label or a computer screen). No other text, no captions, no watermarks, no clip numbers in the image.
+6. VOICE-OVER: when the audio says voice-over, nobody's lips move. When it says ON SCREEN, only the named character speaks, with lips moving in sync.
+7. FIXED VOICES – always the same voice per character:
+   - KAGAMI: calm, low, quiet adult male.
+   - VARNHAGEN: a very old man of 81, raspy, slow, dry and authoritative.
+   - WENDT: thin, quiet, servile older male.
+   - FALKENBERG: clear, firm young female.
+   - BREHM: deep, rough, tired male.
+8. SOUND: follow the SOUND line. No background music unless the clip asks for it.
+
+CHARACTERS – KEEP THEIR LOOK IDENTICAL IN EVERY CLIP
+- DR. REIJI KAGAMI: Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, almost expressionless, flawless dark grey suit, white shirt, thin dark tie. Keeps a faded pressed yellow wildflower between the pages of a thick law book.
+- KONRAD VARNHAGEN: German man, 81, tall but slightly stooped, white hair slicked back, sharp aristocratic features, deep wrinkles, cold pale blue eyes, dark three-piece suit, walking cane with a silver handle, old black fountain pen.
+- MIRA FALKENBERG: German woman, 31, dark blonde hair in a ponytail, alert green eyes, minimal make-up, beige trench coat over a dark trouser suit.
+- HERR WENDT: thin German man, 74, rimless glasses, grey side-parted hair, grey suit, always one step behind Varnhagen.
+- ANTON BREHM: broad German man, 58, grey stubble, calloused hands, tired eyes, worn dark work jacket with a company logo.
+
+==================================================
+THE CLIPS
+==================================================
+
+----- SCENE 1 – THE MIRROR -----
+
+=== CLIP 1.1 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold steel-blue and grey palette.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, almost expressionless; here in dark trousers and an untucked white shirt, barefoot.
+VISUAL: Dawn. A minimalist white apartment, almost no furniture, a low shelf with law books. Kagami stands motionless at the floor-to-ceiling window, seen from behind as a dark silhouette. Outside, the Frankfurt skyline half hidden in thick grey fog.
+CAMERA: Fade in from black, very slow push-in toward his silhouette and the window.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over narration, Kagami speaking to the viewer (calm, low, quiet adult male voice). Nobody's lips move. 「私の名前は、鏡玲司。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "My name is Dr. Reiji Kagami."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: a single soft piano note, muffled city ambience.
+
+=== CLIP 1.2 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold white bathroom light, clinical and spotless.
+CHARACTERS: KAGAMI – Japanese man, 38, slim, neatly side-parted black hair, calm dark eyes, almost expressionless, untucked white shirt with sleeves rolled up.
+VISUAL: A spotless white bathroom. Kagami bends over the sink and splashes cold water on his face, then straightens up and dries his face with a folded white towel in slow, exact movements. He looks at himself in the mirror without any expression.
+CAMERA: Medium close-up, ending on his face reflected in the mirror.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over narration, Kagami (calm, low, quiet adult male voice). His lips do NOT move. 「私の仕事は、人を解雇することだ。年に何千人も。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "My job is to dismiss people. Thousands a year."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: running water, then silence.
+
+=== CLIP 1.3 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold steel-blue morning light.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, almost expressionless, white shirt, thin dark tie.
+VISUAL: In front of a tall mirror, Kagami fastens silver cufflinks with precise fingers, then ties a thin dark tie and tightens the knot perfectly. We see his face only as a reflection.
+CAMERA: Close-ups on the cufflinks and the knot, then a focus pull to his reflected eyes.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over narration, Kagami (calm, low, quiet adult male voice). His lips do NOT move. 「丁寧に。礼儀正しく。どの裁判所も異を唱えられないように。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "I do it carefully. Politely. So that no court can object."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: the soft click of the cufflinks, rustle of fabric.
+
+=== CLIP 1.4 | about 9 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold blue morning light, a single soft warm ray from the window.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, white shirt, thin dark tie.
+VISUAL: At the bookshelf, Kagami opens a thick law book. Between the pages lies a faded pressed pale yellow wildflower. He lifts it carefully, holds it to his face and smells it, eyes closed, for a long moment. Then he places it back between the pages exactly where it was and closes the book.
+CAMERA: Close-up on the flower and his closed eyes, shallow depth of field.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over narration, Kagami (calm, low, quiet adult male voice, softer and slower here, a trace of grief). His lips do NOT move. 「人を手放す痛みは、知っている。妻を亡くしたのは、二十八の時。娘は、その五年後だ。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "I know what it means to let someone go. My wife died when I was 28. My daughter, five years later."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: the book closing softly, one piano note.
+
+=== CLIP 1.5 | about 5 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold blue morning light.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, flawless dark grey suit, thin dark tie, long dark coat.
+VISUAL: Kagami puts on his dark coat, picks up a black briefcase and leaves the apartment. The door closes. The empty apartment remains; on the windowsill, small and slightly out of focus, lies a child's hair clip with a little flower.
+CAMERA: Static wide shot of the hallway and the door, holding on the empty room after he leaves.
+AUDIO – SPOKEN: Eversince I have given my life to the firm and to its clients. それ以来、私はこの法律事務所とその依頼者のために人生を捧げてきました。
+ON-SCREEN SUBTITLE: none. No subtitles in this clip.
+SOUND: footsteps, the door closing, silence.
+
+=== CLIP 1.6 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold morning light.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit, thin dark tie, long dark coat, black briefcase.
+VISUAL: Kagami walks alone through Frankfurt's banking district in the morning. His reflection glides across the glass facades of skyscrapers beside him.
+CAMERA: Slow tracking shot alongside him.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over narration, Kagami (calm, low, quiet adult male voice). His lips do NOT move. 「ハロウ・アンド・ウィットコム。会社が人を減らしたいとき、私たちが呼ばれる。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "Harrow & Whitcombe. When a company wants fewer people, they call us."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: morning traffic, footsteps on stone.
+
+=== CLIP 1.7 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold palette, polished marble and glass.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit, thin dark tie, long dark coat.
+VISUAL: A marble lobby with brass letters on the wall: HARROW & WHITCOMBE LLP. Kagami steps into a glass elevator; the display shows 38. As the elevator rises, the street below shrinks and the people become tiny dots.
+CAMERA: Medium shot in the elevator, then looking down through the glass at the shrinking street.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over narration, Kagami (calm, low, quiet adult male voice). Nobody's lips move. 「三十八階。ここからは、誰の顔も見えない。」
+ON-SCREEN SUBTITLE: "Thirty-eight floors up. From here, you can't see anyone's face."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: elevator ping, a low hum as it rises.
+
+=== CLIP 1.8 | about 8 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold palette, Frankfurt skyline through glass.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit, thin dark tie.
+VISUAL: A corner office high above the city. On the empty desk lies a single file labeled "Varnhagen Agrochemie KG". Kagami sits down and opens it to a page titled "Hoechst plant – closure – 1,400 positions". He looks up, still and unreadable, the skyline reflected in the window behind him.
+CAMERA: Push-in to the page, then slow tilt up to his face.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over narration, Kagami (calm, low, quiet adult male voice). His lips do NOT move. 今、私は1,400人を解雇している。彼らはそれを「組織再編」と呼んでいる.
+
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "Currently, i am laying of fourteen hundred people. They are callin it restructuring."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: page turning, then the piano motif ends on one low note.
+
+
+----- SCENE 2 – THE CLIENT -----
+
+=== CLIP 2.1 | about 10 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, night, heavy rain, dark greens and black.
+VISUAL: A black limousine drives slowly up a long driveway through rain toward a dark 19th-century villa among fir trees in the Taunus hills. A few windows glow amber.
+CAMERA: Wide establishing shot, slow pan following the car.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, low, quiet adult male voice). Nobody is on screen. 私のいちばん新しい依頼人は、コンラート・ヴァルンハーゲン。81歳。力だけを信じ、弱者は切り捨てるべきだと考える男だ。
+
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "My client is Konrad Varnhagen. Eighty-one. A man who believes only in strength, and letting go of the weak"  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: heavy rain, tires on gravel.
+
+=== CLIP 2.2 | about 6 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, warm amber firelight, dark wood.
+VISUAL: A wood-paneled library with a crackling fireplace. Above it hangs a large stern oil portrait of a company founder; a brass plaque below reads 1938.
+CAMERA: Slow tilt up from the fire to the portrait, holding on the plaque.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, low, quiet adult male voice). Nobody is on screen. 「父親が一九三八年に築いた会社。その話を、誰もしない。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "A company his father built in 1933. Nobody talks about that."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: crackling fire, rain against the windows.
+
+=== CLIP 2.3 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, warm amber firelight.
+CHARACTERS: VARNHAGEN – German man, 81, tall but slightly stooped, white hair slicked back, sharp aristocratic features, deep wrinkles, cold pale blue eyes, dark three-piece suit, silver-handled cane. WENDT – thin German man, 74, rimless glasses, grey suit, standing one step behind him.
+VISUAL: Varnhagen sits in a leather armchair, cane between his knees, and speaks without emotion.
+CAMERA: Medium close-up on Varnhagen, Wendt slightly blurred behind him.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Varnhagen speaks, lips moving. Voice: a very old man of 81, raspy, slow, dry and authoritative. 「ヘキスト工場の人員を1,400人削減します。年末までに。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "We cut fourteen hundred jobs at the Hoechst plant. By the end of the year."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: fire crackling.
+
+=== CLIP 2.4 | about 8 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, warm amber firelight.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit, thin dark tie.
+VISUAL: Kagami sits upright in an armchair opposite, a file open on his knees. He closes it slowly, looks up at Varnhagen and speaks calmly and politely, without any accusation in his voice.
+CAMERA: Close-up on Kagami.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Kagami speaks (calm, low, quiet adult male voice), lips moving: 「数字のためではありませんね。工場は黒字で、従業員の生産性も高い。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "You're not doing this for the numbers. The plant is profitable. The workforce is highly productive."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: fire crackling, the soft thud of the closing file.
+
+=== CLIP 2.5 | about 11 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, warm amber firelight.
+CHARACTERS: VARNHAGEN – German man, 81, white hair slicked back, deep wrinkles, cold pale blue eyes, dark three-piece suit.
+VISUAL: Varnhagen pushes a glossy architectural rendering of a futuristic glass research center across a low table, then leans back with a thin, satisfied smile.
+CAMERA: Close-up of the rendering sliding across the table, then up to his face.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Varnhagen speaks, lips moving. Voice: a very old man of 81, raspy, slow, dry and authoritative. 「ああ、数字のためではない。だが1,400人を切れば、国と10億ユーロの助成を交渉できる。新しい研究所に、私の金は一銭も要らない。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "No, I'm not. But if fourteen hundred go, I can negotiate a billion euros from the state. The new research center won't cost me a cent."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: paper sliding on wood.
+
+=== CLIP 2.6 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, warm amber firelight, deep shadows.
+CHARACTERS: VARNHAGEN – German man, 81, white hair slicked back, sharp features, deep wrinkles, cold pale blue eyes, dark three-piece suit.
+VISUAL: Varnhagen speaks slowly and with contempt, one hand resting on the silver handle of his cane. The fire throws harsh shadows across his face.
+CAMERA: Slow push-in to an extreme close-up of his eyes.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Varnhagen speaks, lips moving. Voice: a very old man of 81, raspy, slow, dry and contemptuous. 「会社は身体だ。弱い部分は切り落とす。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "A company is a body. What is weak gets cut off."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: fire crackling, a low bass note.
+
+=== CLIP 2.7 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, warm amber firelight.
+CHARACTERS: VARNHAGEN – German man, 81, white hair slicked back, dark three-piece suit. WENDT – thin German man, 74, rimless glasses, grey suit.
+VISUAL: Close-up of an old black fountain pen in Varnhagen's wrinkled hand signing a contract with an elegant, sweeping signature. Behind him, Wendt bends slightly forward and speaks quietly and reverently.
+CAMERA: Close-up on the pen and paper, Wendt soft in the background.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Wendt speaks (thin, quiet, servile older male voice), lips moving: 「先生は私どもを失望させませんよ。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "The Doctor will not disappoint us."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: the scratch of the nib on paper.
+
+=== CLIP 2.8 | about 6 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, warm amber firelight.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit, thin dark tie.
+VISUAL: Kagami stands up, takes the signed document and bows slightly, perfectly polite, his face unreadable.
+CAMERA: Medium shot, static.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Kagami speaks (calm, low, quiet adult male voice), lips moving: 「すべて精査いたします。一つ残らず。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "I will examine everything. Every single document."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: fire crackling.
+
+=== CLIP 2.9 | about 5 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, night, rain.
+CHARACTERS: KAGAMI – Japanese man, 38, neatly side-parted black hair, calm dark eyes, dark grey suit.
+VISUAL: Kagami's face reflected in a dark, rain-streaked window of the library, the fire glowing faintly behind him. His expression is cold and still.
+CAMERA: Static close-up on the reflection, rain running down the glass.
+AUDIO – SPOKEN: none. Nobody speaks in this clip.
+ON-SCREEN SUBTITLE: none. No subtitles in this clip.
+SOUND: rain on glass, the piano motif returns softly.
+
+
+----- SCENE 3 – THE PROSECUTOR -----
+
+=== CLIP 3.1 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, misty early morning, desaturated industrial palette.
+VISUAL: Red-brick factory halls, pipes and smoking chimneys beside a wide river in Frankfurt-Hoechst. In front of the factory gate, police cars with silently flashing blue lights. No faces in focus.
+CAMERA: Wide establishing shot, slow push-in toward the gate.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, low, quiet adult male voice). Nobody's lips move. 「その朝、検察が来た。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "That morning, the prosecutors came."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: industrial hum, distant river, car doors.
+
+=== CLIP 3.2 | about 6 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, misty morning, desaturated palette.
+CHARACTERS: FALKENBERG – German woman, 31, dark blonde hair in a ponytail, alert green eyes, minimal make-up, beige trench coat over a dark trouser suit.
+VISUAL: Falkenberg gets out of a police car, coat open, and holds up a document to the gatekeeper. Officers in plain clothes carry empty boxes behind her.
+CAMERA: Medium shot, slightly low angle.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Falkenberg speaks (clear, firm young female voice), lips moving: 「フランクフルト検察庁です。捜索令状があります。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "Frankfurt Public Prosecutor's Office. We have a search warrant."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: car doors, footsteps, radio chatter.
+
+=== CLIP 3.3 | about 6 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, misty morning, desaturated palette.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit, thin dark tie. BREHM – broad German man, 58, grey stubble, worn work jacket, standing in the background at the gate.
+VISUAL: A black limousine stops. Kagami steps out calmly, as if expected. In the background, Brehm watches silently from the gate.
+CAMERA: Medium shot of Kagami, Brehm soft in the background.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, low, quiet adult male voice). His lips do NOT move. 「若い検事。三年間、彼を追っている。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "A young prosecutor. She has been after him for three years."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: car door closing, industrial hum.
+
+=== CLIP 3.4 | about 6 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, misty morning, desaturated palette.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit, thin dark tie.
+VISUAL: Kagami holds the search warrant and reads it within seconds. His eyes stop on the date line. He looks up calmly.
+CAMERA: Close-up on the document, then on his face.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Kagami speaks (calm, low, quiet adult male voice), lips moving: 「この令状は、七か月前のものです。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "This warrant is seven months old."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: paper rustling in the wind.
+
+=== CLIP 3.5 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, misty morning, desaturated palette.
+CHARACTERS: KAGAMI – Japanese man, 38, neatly side-parted black hair, calm dark eyes, dark grey suit. FALKENBERG – German woman, 31, dark blonde ponytail, green eyes, beige trench coat.
+VISUAL: Kagami steps closer to Falkenberg and speaks very quietly so the officers cannot hear. She freezes.
+CAMERA: Two-shot in profile, close and intimate.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, only Kagami speaks (calm, low, very quiet adult male voice), lips moving: 「六か月を過ぎた令状では、捜索はできません。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "After six months, a warrant no longer covers a search."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: wind, distant industrial hum.
+
+=== CLIP 3.6 | about 5 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, misty morning, desaturated palette.
+CHARACTERS: FALKENBERG – German woman, 31, dark blonde hair in a ponytail, alert green eyes, beige trench coat.
+VISUAL: Falkenberg looks at him, angry and irritated at the same time.
+CAMERA: Close-up on Falkenberg.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Falkenberg speaks (clear, firm young female voice, sharp), lips moving: 「なぜ私に？　あなたは彼の代理人でしょう。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "Why tell me? You represent him."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: wind.
+
+=== CLIP 3.7 | about 6 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, misty morning, desaturated palette.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit, thin dark tie.
+VISUAL: Kagami hands the warrant back to her with a slight bow, perfectly polite.
+CAMERA: Close-up on Kagami.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Kagami speaks (calm, low, quiet adult male voice), lips moving: 「欠陥のある令状は、誰の役にも立ちません。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "A bad warrant helps no one."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: wind.
+
+=== CLIP 3.8 | about 6 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, misty morning, desaturated palette.
+CHARACTERS: FALKENBERG – German woman, 31, dark blonde ponytail, green eyes, beige trench coat.
+VISUAL: Falkenberg turns away and walks back to the police car, signalling the officers to carry the boxes back. Just before getting in, she glances back at him a moment too long.
+CAMERA: Medium shot following her, ending on her glance over the shoulder.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Falkenberg speaks (clear, firm young female voice), lips moving, without stopping: 「新しいのを取ってきます、先生。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "I'll get a new one, Doctor."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: footsteps, boxes being loaded, car door.
+
+=== CLIP 3.9 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, misty morning.
+CHARACTERS: KAGAMI – Japanese man, 38, neatly side-parted black hair, calm dark eyes, dark grey suit.
+VISUAL: Kagami stands alone at the factory fence. Across a narrow canal, on the river meadows, lies a children's playground with a sandbox. He looks at it and freezes for a heartbeat, then turns away.
+CAMERA: Over-the-shoulder shot toward the playground, then close-up on his face.
+AUDIO – SPOKEN: none. Nobody speaks in this clip.
+ON-SCREEN SUBTITLE: none. No subtitles in this clip.
+SOUND: water flowing in the canal, faint distant children's laughter.
+
+
+----- SCENE 4 – THE HARDSHIP CASE -----
+
+=== CLIP 4.1 | about 6 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold fluorescent light, muted palette.
+CHARACTERS: VARNHAGEN – German man, 81, white hair slicked back, cold pale blue eyes, dark three-piece suit, silver-handled cane. WENDT – thin German man, 74, rimless glasses, grey suit. KAGAMI – Japanese man, 38, neatly side-parted black hair, dark grey suit.
+VISUAL: A long negotiation table under neon light. On one side the works council in work clothes; on the other Varnhagen, Wendt and Kagami with thick binders labeled "Social Plan".
+CAMERA: Wide shot along the table.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, low, quiet adult male voice). Nobody's lips move. 「社会計画の交渉。いつもと同じだ。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "Social plan negotiations. Same as always."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: humming neon tubes, papers.
+
+=== CLIP 4.2 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold fluorescent light, muted palette.
+CHARACTERS: BREHM – broad German man, 58, grey stubble, calloused hands, tired eyes, worn work jacket with company logo.
+VISUAL: Brehm stands up, pulls a crumpled photo from his jacket and places it on the table: a pale girl smiling in a hospital bed.
+CAMERA: Medium shot on Brehm, then close-up of the photo on the table.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Brehm speaks (deep, rough, tired male voice), lips moving: 「娘のレナです。九歳。腎臓の病気です。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "My daughter Lena. Nine years old. Kidney disease."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: humming neon, silence in the room.
+
+=== CLIP 4.3 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold fluorescent light, muted palette.
+CHARACTERS: BREHM – broad German man, 58, grey stubble, tired eyes, worn work jacket.
+VISUAL: Brehm keeps standing, his hands slightly trembling, and speaks with quiet dignity.
+CAMERA: Close-up on Brehm's face.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Brehm speaks (deep, rough, tired male voice), lips moving: 「原因は不明です。病気の子の家族に、配慮をお願いします。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "The doctors don't know why. Please consider families with sick children."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: humming neon.
+
+=== CLIP 4.4 | about 4 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold fluorescent light.
+CHARACTERS: KAGAMI – Japanese man, 38, neatly side-parted black hair, calm dark eyes, dark grey suit.
+VISUAL: Kagami looks down at the photo of the girl. His gaze stays on it a moment longer than it should.
+CAMERA: Extreme close-up on his eyes.
+AUDIO – SPOKEN: none. Nobody speaks in this clip.
+ON-SCREEN SUBTITLE: none. No subtitles in this clip.
+SOUND: a single low piano note.
+
+=== CLIP 4.5 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold fluorescent light.
+CHARACTERS: VARNHAGEN – German man, 81, white hair slicked back, deep wrinkles, cold pale blue eyes, dark three-piece suit, silver-handled cane.
+VISUAL: Varnhagen gives a short, dry laugh and pushes the photo back across the table with the tip of his cane.
+CAMERA: Close-up of the cane tip pushing the photo, then up to his mocking face.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Varnhagen speaks, lips moving. Voice: a very old man of 81, raspy, slow, dry and mocking. 「ここは会社だ。野戦病院ではない。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "This is a company. Not a field hospital."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: a dry old man's laugh, the photo scraping over the table.
+
+=== CLIP 4.6 | about 5 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold fluorescent light.
+CHARACTERS: VARNHAGEN – German man, 81, white hair slicked back, cold pale blue eyes, dark three-piece suit.
+VISUAL: Varnhagen turns his head to his lawyer beside him and gives an order without looking at the worker again.
+CAMERA: Close-up on Varnhagen in profile.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Varnhagen speaks, lips moving. Voice: a very old man of 81, raspy, slow, dry and authoritative. 「金がかからないように書け。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "Write it so that it costs nothing."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: humming neon.
+
+=== CLIP 4.7 | about 4 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold fluorescent light.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit, thin dark tie.
+VISUAL: Kagami answers without looking up from his papers, completely calm.
+CAMERA: Close-up on Kagami.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Kagami speaks (calm, low, quiet adult male voice), lips moving: 「かしこまりました。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "Of course."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: humming neon.
+
+=== CLIP 4.8 | about 5 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, dim light under a table.
+VISUAL: Under the table, only visible to the viewer: a man's hand in a dark grey suit sleeve slowly tightens around a fountain pen until the barrel cracks. A drop of dark ink runs over his fingers.
+CAMERA: Static close-up under the table.
+AUDIO – SPOKEN: none. Nobody speaks in this clip.
+ON-SCREEN SUBTITLE: none. No subtitles in this clip.
+SOUND: a quiet crack, then silence.
+
+=== CLIP 4.9 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold fluorescent light.
+CHARACTERS: BREHM – broad German man, 58, grey stubble, worn work jacket. KAGAMI – Japanese man, 38, neatly side-parted black hair, dark grey suit, in the foreground.
+VISUAL: Brehm picks up the photo, puts it carefully back into his jacket and leaves the room without a word. Kagami stays seated in the foreground, motionless.
+CAMERA: Kagami sharp in the foreground, Brehm walking out of focus in the background.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, very quiet adult male voice, almost a whisper). Nobody's lips move. 「医者にも原因がわからない……。私も、そう言われた。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "The doctors don't know why. That's what they told me, too."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: a door closing, humming neon.
+
+
+----- SCENE 5 – THE CALCULATION -----
+
+=== CLIP 5.1 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, night, cold blue office light, Frankfurt skyline through glass.
+CHARACTERS: WENDT – thin German man, 74, rimless glasses, grey side-parted hair, grey suit and coat.
+VISUAL: Wendt stands in front of a large desk in a high-rise office, still wearing his coat, and delivers an instruction stiffly.
+CAMERA: Medium shot on Wendt.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Wendt speaks (thin, quiet, servile older male voice), lips moving: 「閉鎖前に全書類をデジタル化し、その後はすべて廃棄せよ、とのことです。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "All files are to be digitized before the closure. Then all destroyed."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: air conditioning hum.
+
+=== CLIP 5.2 | about 5 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, night, cold blue office light.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit, thin dark tie.
+VISUAL: Kagami sits behind the desk and answers calmly, picking up a dictation device.
+CAMERA: Close-up on Kagami.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Kagami speaks (calm, low, quiet adult male voice), lips moving: 「問題ありません。今日中に手配します。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "No problem. I'll arrange it today."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: air conditioning hum.
+
+=== CLIP 5.3 | about 5 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, night, cold blue office light.
+CHARACTERS: WENDT – thin German man, 74, rimless glasses, grey suit and coat.
+VISUAL: At the door, Wendt turns back once and repeats with emphasis, then leaves.
+CAMERA: Medium shot at the door.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): ON SCREEN, Wendt speaks (thin, quiet, servile older male voice, insistent), lips moving: 「すべてです、先生。すべて。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "Everything, Doctor. Everything."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: door closing.
+
+=== CLIP 5.4 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, night, cold blue monitor light.
+CHARACTERS: KAGAMI – Japanese man, 38, neatly side-parted black hair, calm dark eyes, dark grey suit.
+VISUAL: Kagami alone at his desk, his face reflected in the dark window. On his monitor, three documents side by side: a property purchase contract, a valuation report and a beneficial ownership register extract.
+CAMERA: Over-the-shoulder shot onto the monitor, slow push-in.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, low, quiet adult male voice). His lips do NOT move. 「土地の売却。価格は、価値の五分の一。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "The sale of the land. At a fifth of its value."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: mouse clicks, air conditioning.
+
+=== CLIP 5.5 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, cold blue monitor light.
+VISUAL: Quick close-ups on the monitor: "Purchase price: 38 million EUR". "Market value: 210 million EUR". "Buyer: Mainufer Real Estate S.a r.l., Luxembourg". "Beneficial owner: Konrad Varnhagen".
+CAMERA: Fast cuts between the figures, ending on the name.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, low, quiet adult male voice, cold). Nobody is on screen. 「買い手は、彼自身だ。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "The buyer is himself."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: a low bass note under the clicks.
+
+=== CLIP 5.6 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, night, cold blue light, city lights outside.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit, thin dark tie.
+VISUAL: Kagami leans back in his chair and closes his eyes for a moment, one hand resting flat on the desk, the city lights reflected in the window behind him.
+CAMERA: Medium close-up, slow push-in to his face.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, low, quiet adult male voice). His lips do NOT move. 「会社を貧しくしてから、退職金を交渉させる。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "He makes the company poor. Then he lets them negotiate their severance."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: the piano motif returns very softly.
+
+
+----- SCENE 6 – THE ARCHIVE -----
+
+=== CLIP 6.1 | about 6 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, harsh industrial light.
+VISUAL: Fast montage in factory basements: workers carry document boxes up the stairs, rows of scanners flash rapidly page after page.
+CAMERA: Quick cuts, handheld feeling.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, low, quiet adult male voice). Nobody's lips move. 「彼はすべてを消し去りたい。一枚残らず。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "He wants everything to disappear. Every page."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: scanner whirring, boxes thudding.
+
+=== CLIP 6.2 | about 6 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, harsh industrial light.
+VISUAL: A container full of paper files tips into an industrial shredder. Shredded paper swirls through the air like snow.
+CAMERA: Slow motion, low angle, paper snow falling toward the camera.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, low, quiet adult male voice). Nobody is on screen. 「だが、廃棄する前に、すべてを複製させねばならない。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "But before he destroys it, he has to have everything copied."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: the roar of the shredder, fading out.
+
+=== CLIP 6.3 | about 7 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, deep night, only cold blue monitor light.
+CHARACTERS: KAGAMI – Japanese man, 38, slim and upright, neatly side-parted black hair, calm dark eyes, dark grey suit.
+VISUAL: A dark high-rise office. The monitor shows "Digital Archive Varnhagen KG – 2,418,300 documents". Kagami takes a thick law book from his briefcase, opens it, lifts out a faded pressed pale yellow wildflower and places it next to the keyboard. Then he starts reading.
+CAMERA: Close-up on the flower being placed, then medium shot of him reading.
+AUDIO – SPOKEN IN JAPANESE (to be heard only, NEVER written on screen): Voice-over, Kagami (calm, low, quiet adult male voice). His lips do NOT move. 「そして誰かが、その複製を読む。」
+ON-SCREEN SUBTITLE – ENGLISH ONLY: "And someone reads the copies."  (bright yellow letters, thin black outline, bottom center, visible only while the line is spoken)
+SOUND: absolute silence, then a single piano note.
+
+=== CLIP 6.4 | about 6 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, deep night, cold monitor light.
+VISUAL: Close-up of the monitor with Kagami's face faintly reflected in it. A clock in the corner of the screen reads 2:14 AM. A folder list scrolls down and stops at a folder named "Delivery notes 2015 – Parks Department Frankfurt".
+CAMERA: Static close-up on the screen.
+AUDIO – SPOKEN: none. Nobody speaks in this clip.
+ON-SCREEN SUBTITLE: none. No subtitles in this clip.
+SOUND: soft scrolling clicks, then silence.
+
+=== CLIP 6.5 | about 5 seconds ===
+SHOT: One single continuous shot, no scene cuts.
+STYLE: dark seinen anime, hand-drawn 2D cel shading, cinematic 16:9, deep night, cold monitor light.
+CHARACTERS: KAGAMI – Japanese man, 38, calm dark eyes.
+VISUAL: Extreme close-up of Kagami's eye, the folder name reflected in it. Then his finger slowly presses down on the mouse button. Cut to black at the moment of the click.
+CAMERA: Extreme close-up on the eye, then on the finger.
+AUDIO – SPOKEN: none. Nobody speaks in this clip.
+ON-SCREEN SUBTITLE: none. No subtitles in this clip.
+SOUND: a single mouse click, then one deep piano note into black.
+
+==================================================
+END OF ACT I
+==================================================
+(Added later in editing, not by the video AI: title card "KAGAMI" after CLIP 1.9, and "END OF ACT I" at the very end.)

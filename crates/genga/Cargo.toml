@@ -1,0 +1,13 @@
+[package]
+name = "genga"
+version.workspace = true
+edition.workspace = true
+description = "A cel animation engine: vector ink, baked-light sets, toon ray marching and film compositing."
+
+[lib]
+path = "src/genga.rs"
+
+[dependencies]
+png = "0.18"
+rayon = "1.10"
+ttf-parser = "0.25"
