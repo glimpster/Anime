@@ -1,6 +1,7 @@
 use crate::math::{Affine, V2, V3, lerp, saturate, v2, v3};
 use crate::raster::{Mask, Nib, Path, rasterize, stroke};
 use rayon::prelude::*;
+use std::ops::Range;
 
 /// Premultiplied colour in linear light plus opacity.
 pub type Pixel = [f32; 4];
@@ -62,14 +63,15 @@ impl Canvas {
 
     /// Paints every covered pixel with the colour and opacity that `color` returns for it.
     pub fn fill_with(&mut self, mask: &Mask, color: impl Fn(f32, f32) -> (V3, f32)) {
-        for row in 0..mask.height {
-            let y = mask.y as usize + row;
-            for column in 0..mask.width {
+        let (rows, columns) = self.shared_area(mask);
+        for row in rows {
+            let y = (mask.y + row as i32) as usize;
+            for column in columns.clone() {
                 let coverage = mask.coverage[row * mask.width + column];
                 if coverage <= 0.0 {
                     continue;
                 }
-                let x = mask.x as usize + column;
+                let x = (mask.x + column as i32) as usize;
                 let (c, opacity) = color(x as f32 + 0.5, y as f32 + 0.5);
                 let alpha = coverage * opacity;
                 let pixel = &mut self.pixels[y * self.width + x];
@@ -89,9 +91,68 @@ impl Canvas {
         self.fill_with(mask, |x, y| (paint.at(x, y), opacity));
     }
 
+    /// The rows and columns of the mask that lie inside the picture.
+    fn shared_area(&self, mask: &Mask) -> (Range<usize>, Range<usize>) {
+        let inside = |start: i32, length: usize, limit: usize| {
+            let low = (-start).clamp(0, length as i32) as usize;
+            let high = (limit as i32 - start).clamp(low as i32, length as i32) as usize;
+            low..high
+        };
+        (inside(mask.y, mask.height, self.height), inside(mask.x, mask.width, self.width))
+    }
+
+    /// The opacity of this cel, to light its edge or to let it throw a shadow.
+    pub fn alpha(&self) -> Mask {
+        let covered = |y: usize| self.pixels[y * self.width..(y + 1) * self.width].iter().any(|p| p[3] > 0.0);
+        let Some(top) = (0..self.height).find(|y| covered(*y)) else { return Mask::default() };
+        let bottom = (0..self.height).rev().find(|y| covered(*y)).unwrap_or(top);
+        Mask::from_function(0, top as i32, self.width, bottom + 1 - top, |x, y| self.pixels[y as usize * self.width + x as usize][3])
+    }
+
+    /// The edge of this cel on the side `toward`, as wide as `toward` in pixels. This is where a light from behind
+    /// catches the drawing. The border of the picture does not count as an edge.
+    pub fn rim(&self, toward: V2) -> Mask {
+        let (across, down) = (toward.x.round() as i32, toward.y.round() as i32);
+        let alpha = |x: i32, y: i32| {
+            let x = x.clamp(0, self.width as i32 - 1) as usize;
+            let y = y.clamp(0, self.height as i32 - 1) as usize;
+            self.pixels[y * self.width + x][3]
+        };
+        let mut rim = self.alpha();
+        for (i, coverage) in rim.coverage.iter_mut().enumerate() {
+            let (x, y) = ((i % rim.width) as i32 + rim.x, (i / rim.width) as i32 + rim.y);
+            *coverage *= 1.0 - alpha(x + across, y + down);
+        }
+        rim
+    }
+
+    /// Paints only where this cel already has paint. The outline of the cel stays as it is.
+    pub fn paint_over(&mut self, mask: &Mask, paint: impl Into<Paint>, opacity: f32) {
+        let paint = paint.into();
+        self.modulate_at(mask, |x, y, pixel, amount| {
+            let color = paint.at(x, y);
+            let a = amount * opacity;
+            [
+                lerp(pixel[0], color.x * pixel[3], a),
+                lerp(pixel[1], color.y * pixel[3], a),
+                lerp(pixel[2], color.z * pixel[3], a),
+                pixel[3],
+            ]
+        });
+    }
+
+    /// Multiplies this cel with a colour that changes across the picture.
+    pub fn tint(&mut self, paint: impl Into<Paint>) {
+        let paint = paint.into();
+        self.adjust(|x, y, p| {
+            let color = paint.at(x, y);
+            [p[0] * color.x, p[1] * color.y, p[2] * color.z, p[3]]
+        });
+    }
+
     /// Darkens what is already there, like a transparent shadow cel.
     pub fn multiply(&mut self, mask: &Mask, color: V3, opacity: f32) {
-        self.modulate(mask, |pixel, amount| {
+        self.modulate_at(mask, |_, _, pixel, amount| {
             let factor = V3::splat(1.0).lerp(color, amount * opacity);
             [pixel[0] * factor.x, pixel[1] * factor.y, pixel[2] * factor.z, pixel[3]]
         });
@@ -99,20 +160,22 @@ impl Canvas {
 
     /// Adds light without changing opacity.
     pub fn glow(&mut self, mask: &Mask, color: V3, strength: f32) {
-        self.modulate(mask, |pixel, amount| {
-            let light = color * (amount * strength);
+        self.modulate_at(mask, |_, _, pixel, amount| {
+            let light = color * (amount * strength * pixel[3]);
             [pixel[0] + light.x, pixel[1] + light.y, pixel[2] + light.z, pixel[3]]
         });
     }
 
-    fn modulate(&mut self, mask: &Mask, change: impl Fn(Pixel, f32) -> Pixel) {
-        for row in 0..mask.height {
-            let start = (mask.y as usize + row) * self.width + mask.x as usize;
-            let pixels = &mut self.pixels[start..start + mask.width];
-            let coverage = &mask.coverage[row * mask.width..(row + 1) * mask.width];
-            for (pixel, amount) in pixels.iter_mut().zip(coverage) {
-                if *amount > 0.0 {
-                    *pixel = change(*pixel, *amount);
+    fn modulate_at(&mut self, mask: &Mask, change: impl Fn(f32, f32, Pixel, f32) -> Pixel) {
+        let (rows, columns) = self.shared_area(mask);
+        for row in rows {
+            let y = (mask.y + row as i32) as usize;
+            for column in columns.clone() {
+                let amount = mask.coverage[row * mask.width + column];
+                if amount > 0.0 {
+                    let x = (mask.x + column as i32) as usize;
+                    let pixel = &mut self.pixels[y * self.width + x];
+                    *pixel = change(x as f32 + 0.5, y as f32 + 0.5, *pixel, amount);
                 }
             }
         }

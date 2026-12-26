@@ -1,5 +1,6 @@
 pub mod canvas;
 pub mod encode;
+pub mod hair;
 pub mod math;
 pub mod pen;
 pub mod post;

@@ -260,6 +260,104 @@ impl Mask {
     pub fn outside(self, other: &Mask) -> Mask {
         self.combined(other, |a, b| a * (1.0 - b))
     }
+
+    pub fn scaled(mut self, strength: f32) -> Mask {
+        for coverage in &mut self.coverage {
+            *coverage *= strength;
+        }
+        self
+    }
+
+    /// The area that at least one of the two masks covers.
+    pub fn joined(&self, other: &Mask) -> Mask {
+        if self.coverage.is_empty() {
+            return other.clone();
+        }
+        if other.coverage.is_empty() {
+            return self.clone();
+        }
+        let (x0, y0) = (self.x.min(other.x), self.y.min(other.y));
+        let x1 = (self.x + self.width as i32).max(other.x + other.width as i32);
+        let y1 = (self.y + self.height as i32).max(other.y + other.height as i32);
+        Mask::from_function(x0, y0, (x1 - x0) as usize, (y1 - y0) as usize, |x, y| {
+            let (a, b) = (self.at(x, y), other.at(x, y));
+            a + b - a * b
+        })
+    }
+
+    pub fn from_function(x: i32, y: i32, width: usize, height: usize, coverage: impl Fn(i32, i32) -> f32) -> Mask {
+        let mut out = Vec::with_capacity(width * height);
+        for row in 0..height as i32 {
+            for column in 0..width as i32 {
+                out.push(coverage(x + column, y + row));
+            }
+        }
+        Mask { x, y, width, height, coverage: out }
+    }
+
+    /// The same mask moved by a distance in pixels. The result may reach beyond the picture.
+    pub fn shifted(&self, by: V2) -> Mask {
+        let (whole_x, whole_y) = (by.x.floor(), by.y.floor());
+        let (u, v) = (by.x - whole_x, by.y - whole_y);
+        let (x, y) = (self.x + whole_x as i32, self.y + whole_y as i32);
+        let source = |column: i32, row: i32| self.at(self.x + column - x, self.y + row - y);
+        Mask::from_function(x, y, self.width + 1, self.height + 1, |column, row| {
+            lerp(
+                lerp(source(column, row), source(column - 1, row), u),
+                lerp(source(column, row - 1), source(column - 1, row - 1), u),
+                v,
+            )
+        })
+    }
+
+    /// A soft Gaussian-like blur. The mask grows to keep its soft border.
+    pub fn softened(&self, sigma: f32) -> Mask {
+        if sigma < 0.3 || self.coverage.is_empty() {
+            return self.clone();
+        }
+        let radius = (((sigma * sigma * 4.0 + 1.0).sqrt()) - 1.0) * 0.5;
+        let margin = (radius.ceil() as i32 + 1) * 3;
+        let (width, height) = (self.width + 2 * margin as usize, self.height + 2 * margin as usize);
+        let mut rows = Mask::from_function(self.x - margin, self.y - margin, width, height, |x, y| self.at(x, y));
+        for _ in 0..3 {
+            box_blur(&mut rows.coverage, width, radius);
+        }
+        let mut columns = turned(&rows.coverage, width, height);
+        for _ in 0..3 {
+            box_blur(&mut columns, height, radius);
+        }
+        rows.coverage = turned(&columns, height, width);
+        rows
+    }
+}
+
+fn turned(values: &[f32], width: usize, height: usize) -> Vec<f32> {
+    let mut out = vec![0.0; values.len()];
+    for y in 0..height {
+        for x in 0..width {
+            out[x * height + y] = values[y * width + x];
+        }
+    }
+    out
+}
+
+fn box_blur(values: &mut [f32], width: usize, radius: f32) {
+    let whole = radius.floor() as i32;
+    let part = radius - whole as f32;
+    let weight = 1.0 / (2.0 * radius + 1.0);
+    let mut copy = Vec::with_capacity(width);
+    for row in values.chunks_mut(width) {
+        copy.clear();
+        copy.extend_from_slice(row);
+        let at = |i: i32| if i < 0 || i >= width as i32 { 0.0 } else { copy[i as usize] };
+        let mut sum: f32 = (-whole..=whole).map(at).sum();
+        for (x, value) in row.iter_mut().enumerate() {
+            let x = x as i32;
+            let (before, after) = (at(x - whole - 1), at(x + whole + 1));
+            *value = ((sum + part * (before + after)) * weight).max(0.0);
+            sum += after - at(x - whole);
+        }
+    }
 }
 
 /// Measures how much of each pixel the path covers. The result is limited to a `width` x `height` image.
@@ -354,6 +452,13 @@ mod tests {
         let path = Path::rectangle(0.0, 0.0, 10.0, 10.0).join(Path::rectangle(5.0, 0.0, 10.0, 10.0));
         let area: f32 = rasterize(&path, 32, 32).coverage.iter().sum();
         assert!((area - 150.0).abs() < 1e-2, "area was {area}");
+    }
+
+    #[test]
+    fn softening_keeps_the_amount_of_coverage() {
+        let mask = rasterize(&Path::rectangle(20.0, 20.0, 12.0, 9.0), 64, 64).softened(3.0);
+        let area: f32 = mask.coverage.iter().sum();
+        assert!((area - 108.0).abs() < 0.5, "area was {area}");
     }
 
     #[test]

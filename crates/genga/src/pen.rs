@@ -38,6 +38,16 @@ impl<'a> Pen<'a> {
         }
     }
 
+    /// Pixels per drawing unit.
+    pub fn unit(&self) -> f32 {
+        self.place.mean_scale()
+    }
+
+    /// A gradient between two points of the drawing.
+    pub fn gradient(&self, from: V2, to: V2, start: V3, end: V3) -> Paint {
+        Paint::Linear { from: self.put(from), to: self.put(to), start, end }
+    }
+
     pub fn put(&self, p: V2) -> V2 {
         let p = if self.flipped { v2(-p.x, p.y) } else { p };
         let placed = self.place.apply((self.bend)(p));

@@ -1,0 +1,263 @@
+//! Hair drawn as overlapping locks. Every lock is a ribbon that ends in a point, with its own shadow, strands and shine.
+
+use crate::canvas::{Canvas, Paint};
+use crate::math::{V2, V3, hash, lerp, saturate, smoothstep, v2};
+use crate::pen::Pen;
+use crate::raster::{Mask, Nib, Path, curve, stroke};
+
+/// One lock in drawing units, from the root to the tip.
+#[derive(Clone, Debug)]
+pub struct Lock {
+    spine: Vec<V2>,
+    half_width: f32,
+    /// Width at the root compared with the widest place.
+    root: f32,
+    /// Where the lock is widest, 0..1.
+    belly: f32,
+    /// Shadow that this lock throws on what lies below, 0..1.
+    pub lift: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct HairTone {
+    pub root: V3,
+    pub tip: V3,
+    pub shade: V3,
+    pub strand: V3,
+    pub shine: V3,
+    pub line: V3,
+}
+
+pub struct HairLook<'a> {
+    pub tone: HairTone,
+    /// Direction toward the light in drawing units.
+    pub light: V2,
+    /// How strongly the hair shines at a place of the drawing, 0..1. A band across the head forms the ring of light.
+    pub shine: &'a dyn Fn(V2) -> f32,
+    /// Fine lines per drawing unit of width.
+    pub strands: f32,
+    pub line_width: f32,
+    /// Share of each lock that lies in shadow, 0..1.
+    pub shade: f32,
+    pub seed: i32,
+}
+
+/// Air that moves the hair. The tip follows more than the root.
+#[derive(Clone, Copy, Debug)]
+pub struct Wind {
+    pub time: f32,
+    /// How far the tips swing, in drawing units.
+    pub swing: f32,
+    /// Constant push at the tips.
+    pub push: V2,
+    /// Seconds for one wave to pass.
+    pub period: f32,
+}
+
+impl Wind {
+    pub const STILL: Wind = Wind { time: 0.0, swing: 0.0, push: v2(0.0, 0.0), period: 1.0 };
+
+    fn moved(&self, p: V2, share: f32, length: f32, phase: f32) -> V2 {
+        let reach = share.powf(1.6) * (length / 260.0).min(1.6);
+        let angle = std::f32::consts::TAU * (self.time / self.period - share * 0.55) + phase + p.y * 0.004;
+        let gust = angle.sin() + 0.45 * (angle * 1.73 + 1.1).sin();
+        let across = v2(0.45, 1.0) * (gust * self.swing) + v2(1.0, 0.0) * ((angle * 0.61 + 0.7).sin() * self.swing * 0.5);
+        p + (across + self.push) * reach
+    }
+}
+
+impl Lock {
+    pub fn new(half_width: f32, root: f32, belly: f32, spine: &str) -> Lock {
+        Lock { spine: curve(spine), half_width, root, belly, lift: 1.0 }
+    }
+
+    pub fn along(half_width: f32, root: f32, belly: f32, spine: Vec<V2>) -> Lock {
+        Lock { spine, half_width, root, belly, lift: 1.0 }
+    }
+
+    pub fn lifted(mut self, lift: f32) -> Lock {
+        self.lift = lift;
+        self
+    }
+
+    pub fn blown(mut self, wind: &Wind, seed: i32) -> Lock {
+        let phase = hash(seed, 3, 71) * 2.6;
+        let length = self.length();
+        let last = (self.spine.len() - 1).max(1) as f32;
+        for (i, p) in self.spine.iter_mut().enumerate() {
+            *p = wind.moved(*p, i as f32 / last, length, phase);
+        }
+        self
+    }
+
+    pub fn bent(mut self, bend: impl Fn(V2) -> V2) -> Lock {
+        for p in &mut self.spine {
+            *p = bend(*p);
+        }
+        self
+    }
+
+    fn length(&self) -> f32 {
+        self.spine.windows(2).map(|w| (w[1] - w[0]).length()).sum()
+    }
+
+    /// Breaks the lock into thinner ones that share the root and spread at the tips.
+    pub fn split(&self, count: usize, spread: f32, seed: i32) -> Vec<Lock> {
+        (0..count)
+            .map(|i| {
+                let random = |k: i32| hash(i as i32, k, seed) - 0.5;
+                let side = if count > 1 { (i as f32 + 0.5 + random(1) * 0.7) / count as f32 * 2.0 - 1.0 } else { 0.0 };
+                let end = 1.0 - 0.32 * (random(2) + 0.5) * smoothstep(0.0, 1.0, side.abs() + 0.25);
+                let curl = random(3) * self.half_width * 1.1;
+                let steps = 26;
+                let spine = (0..=steps)
+                    .map(|k| {
+                        let t = k as f32 / steps as f32;
+                        let along = t * end;
+                        let fan = lerp(1.0 - 0.5 / count as f32, spread, smoothstep(0.35, 1.0, t));
+                        let (place, normal) = self.frame(along);
+                        place + normal * (side * fan * self.half_width * lerp(self.root, 1.0, saturate(t / self.belly)) + curl * t * t)
+                    })
+                    .collect();
+                let width = self.half_width / count as f32 * (1.35 + 0.7 * random(4));
+                Lock { spine, half_width: width, root: self.root, belly: self.belly, lift: self.lift * 0.8 }
+            })
+            .collect()
+    }
+
+    fn frame(&self, t: f32) -> (V2, V2) {
+        let last = self.spine.len() - 1;
+        let place = saturate(t) * last as f32;
+        let i = (place as usize).min(last.saturating_sub(1));
+        let (a, b) = (self.spine[i], self.spine[(i + 1).min(last)]);
+        let before = self.spine[i.saturating_sub(1)];
+        let after = self.spine[(i + 2).min(last)];
+        let share = place - i as f32;
+        let direction = (b - before).normalized().lerp((after - a).normalized(), share).normalized();
+        (a.lerp(b, share), direction.perpendicular())
+    }
+
+    fn half_at(&self, t: f32) -> f32 {
+        let shape = if t < self.belly {
+            let s = t / self.belly;
+            lerp(self.root, 1.0, s * (2.0 - s))
+        } else {
+            let s = (t - self.belly) / (1.0 - self.belly);
+            (1.0 - s.powf(1.7)).max(0.0)
+        };
+        self.half_width * shape
+    }
+
+    /// The point at share `t` of the length and at `side` of the width, -1..1.
+    pub fn at(&self, t: f32, side: f32) -> V2 {
+        let (place, normal) = self.frame(t);
+        place + normal * (side * self.half_at(t))
+    }
+
+    fn line(&self, from: f32, to: f32, side: impl Fn(f32) -> f32) -> Vec<V2> {
+        let steps = ((to - from) * 40.0).ceil().max(4.0) as usize;
+        (0..=steps)
+            .map(|i| {
+                let t = lerp(from, to, i as f32 / steps as f32);
+                self.at(t, side(t))
+            })
+            .collect()
+    }
+
+    fn ribbon(&self, from: f32, to: f32, sides: impl Fn(f32) -> (f32, f32)) -> Path {
+        let mut outline = self.line(from, to, |t| sides(t).0);
+        let mut back = self.line(from, to, |t| sides(t).1);
+        back.reverse();
+        outline.extend(back);
+        Path::polygon(outline)
+    }
+
+    pub fn outline(&self) -> Path {
+        self.ribbon(0.0, 1.0, |_| (-1.0, 1.0))
+    }
+
+    pub fn mask(&self, pen: &Pen) -> Mask {
+        pen.mask_of(self.outline())
+    }
+
+    pub fn draw(&self, pen: &mut Pen, look: &HairLook, seed: i32) {
+        let unit = pen.unit();
+        let tone = &look.tone;
+        let mask = self.mask(pen);
+        if self.lift > 0.0 {
+            let drop = (v2(0.0, 1.0) - look.light * 0.7) * (self.half_width * 0.22 + 3.0) * unit;
+            let shadow = mask.shifted(drop).softened(1.6 * unit);
+            pen.canvas.multiply(&shadow, V3::splat(0.30), 0.62 * self.lift);
+        }
+        let ends = Paint::Linear { from: pen.put(self.at(0.0, 0.0)), to: pen.put(self.at(1.0, 0.0)), start: tone.root, end: tone.tip };
+        pen.canvas.fill(&mask, ends, 1.0);
+
+        let random = |k: i32| hash(seed, k, look.seed);
+        let away = if self.frame(0.5).1.dot(look.light) > 0.0 { -1.0 } else { 1.0 };
+        if look.shade > 0.0 {
+            // Some locks catch the light almost fully, others turn away. Equal shadows would look like stripes.
+            let deep = if random(1) < 0.4 { 0.16 } else { lerp(0.45, 1.25, random(8)) } * look.shade;
+            let (from, to) = (0.02 + 0.2 * random(2), 0.80 + 0.19 * random(3));
+            let wave = random(4) * 6.0;
+            let shape = self.ribbon(from, to, |t| {
+                let s = (t - from) / (to - from);
+                let inner = lerp(1.0, 1.0 - 2.0 * deep, (s * std::f32::consts::PI).sin().max(0.0).powf(0.55));
+                (away * (inner + 0.16 * (s * 9.0 + wave).sin() * deep), away * 1.02)
+            });
+            let shape = pen.mask_of(shape).inside(&mask);
+            pen.canvas.fill(&shape, tone.shade, 0.92);
+        }
+
+        let pixels = unit * self.half_width * 2.0;
+        let count = (self.half_width * 2.0 * look.strands).ceil() as i32;
+        for i in 0..count {
+            let pick = |k: i32| hash(seed * 37 + i, k, look.seed + 11);
+            let side = ((i as f32 + pick(1)) / count as f32 * 2.0 - 1.0) * 0.92;
+            let from = pick(2) * 0.6;
+            let to = lerp(from + 0.2, 1.0, pick(3));
+            let line: Vec<V2> = self.line(from, to, |t| side + 0.06 * (t * 7.0 + pick(4) * 6.0).sin()).iter().map(|p| pen.put(*p)).collect();
+            let nib = Nib::new(look.line_width * unit * lerp(0.35, 0.95, pick(5)), 0.4, 0.5);
+            let strand = pen.canvas.mask(&stroke(&line, nib)).inside(&mask);
+            let light = pick(6) > 0.72;
+            pen.canvas.fill(&strand, if light { tone.shine } else { tone.strand }, if light { 0.35 } else { 0.8 });
+        }
+
+        let count = (pixels / (3.4 * unit)).ceil() as i32;
+        for i in 0..count {
+            let pick = |k: i32| hash(seed * 53 + i, k, look.seed + 29);
+            let side = (i as f32 + 0.5 + (pick(1) - 0.5)) / count as f32 * 2.0 - 1.0;
+            let limit = lerp(0.2, 1.1, pick(2));
+            let bright: Vec<f32> =
+                (0..=48).map(|k| k as f32 / 48.0).filter(|t| (look.shine)(self.at(*t, side)) > limit).collect();
+            let (Some(from), Some(to)) = (bright.first(), bright.last()) else { continue };
+            if to - from < 0.04 {
+                continue;
+            }
+            let line: Vec<V2> = self.line(*from, *to, |_| side * 0.94).iter().map(|p| pen.put(*p)).collect();
+            let nib = Nib::new(unit * lerp(1.0, 4.6, pick(3) * pick(3)), 0.5, 0.5);
+            let shine = pen.canvas.mask(&stroke(&line, nib)).inside(&mask);
+            pen.canvas.fill(&shine, tone.shine, lerp(0.45, 0.95, pick(4)));
+        }
+
+        for side in [-1.0, 1.0] {
+            let weight = if side == away { 1.25 } else { 0.8 };
+            let from = lerp(0.04, 0.3, random(7 + side as i32));
+            let line: Vec<V2> = self.line(from, 1.0, |_| side).iter().map(|p| pen.put(*p)).collect();
+            pen.canvas.ink(&line, Nib::new(look.line_width * unit * weight, 0.5, 0.12), tone.line, 1.0);
+        }
+    }
+}
+
+/// Draws locks in order. Later locks lie on top.
+pub fn draw_locks(pen: &mut Pen, locks: &[Lock], look: &HairLook) {
+    for (i, lock) in locks.iter().enumerate() {
+        lock.draw(pen, look, i as i32 + look.seed * 101);
+    }
+}
+
+/// A new empty cel that `draw` paints with a pen placed like `pen`.
+pub fn on_new_cel(pen: &Pen, draw: impl FnOnce(&mut Pen)) -> Canvas {
+    let mut cel = Canvas::like(pen.canvas);
+    draw(&mut Pen { canvas: &mut cel, place: pen.place, bend: pen.bend, flipped: pen.flipped, drawing: pen.drawing, wobble: pen.wobble });
+    cel
+}

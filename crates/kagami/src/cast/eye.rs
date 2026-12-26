@@ -1,0 +1,157 @@
+//! An eye built in layers, the way key animators paint them: ball, iris, lens, lid shadow, lights, lashes.
+
+use genga::math::{V2, V3, hash, lerp, v2};
+use genga::pen::Pen;
+use genga::raster::{Nib, Path, curve, smooth_curve};
+
+#[derive(Clone, Copy, Debug)]
+pub struct EyeTone {
+    pub ball: V3,
+    pub ball_shade: V3,
+    /// Iris under the lid, in the middle and at the bottom.
+    pub iris_top: V3,
+    pub iris: V3,
+    pub iris_low: V3,
+    pub ring: V3,
+    pub pupil: V3,
+    pub glint: V3,
+    pub glow: V3,
+    pub lash: V3,
+    pub lash_soft: V3,
+    pub crease: V3,
+}
+
+/// The curves of one eye. Each lid has an open and a closed form with the same number of points.
+#[derive(Clone, Copy, Debug)]
+pub struct EyeShape {
+    /// From the inner to the outer corner.
+    pub upper: &'static str,
+    pub upper_closed: &'static str,
+    /// From the inner to the outer corner.
+    pub lower: &'static str,
+    pub lower_closed: &'static str,
+    pub crease: &'static str,
+    pub crease_closed: &'static str,
+    pub iris: V2,
+    pub iris_size: V2,
+    /// Thickness of the lashes at the inner corner, in the middle and at the outer corner.
+    pub lash: [f32; 3],
+    /// Where the lash line ends, measured from the outer corner.
+    pub wing: V2,
+    /// Bundles of lashes: place on the lid 0..1 and the offset of the tip.
+    pub spikes: &'static [(f32, V2)],
+    pub glint: V2,
+    pub glint_size: V2,
+}
+
+fn between(open: &str, closed: &str, amount: f32) -> Vec<V2> {
+    let (a, b) = (curve(open), curve(closed));
+    assert_eq!(a.len(), b.len(), "the open and the closed lid need the same number of points");
+    a.iter().zip(&b).map(|(a, b)| b.lerp(*a, amount)).collect()
+}
+
+fn pick(line: &[V2], t: f32) -> V2 {
+    let place = t.clamp(0.0, 1.0) * (line.len() - 1) as f32;
+    let i = (place as usize).min(line.len() - 2);
+    line[i].lerp(line[i + 1], place - i as f32)
+}
+
+/// `open` is 0 for closed and 1 for the normal gaze. `gaze` moves the iris in drawing units.
+pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2) {
+    let upper = between(shape.upper, shape.upper_closed, open);
+    let lower = between(shape.lower, shape.lower_closed, open);
+    let unit = pen.unit();
+    let opening: Vec<V2> = upper.iter().copied().chain(lower.iter().rev().copied()).collect();
+
+    if open > 0.05 {
+        let ball = pen.mask_of(Path::polygon(opening.clone()));
+        let (top, bottom) = (pick(&upper, 0.5), pick(&lower, 0.5));
+        let paint = pen.gradient(top, bottom, tone.ball_shade, tone.ball);
+        pen.canvas.fill(&ball, paint, 1.0);
+
+        let center = shape.iris + gaze;
+        let size = shape.iris_size;
+        let disc = |pen: &Pen, offset: V2, share: V2| {
+            pen.mask_of(Path::ellipse(center + offset, size.x * share.x, size.y * share.y)).inside(&ball)
+        };
+        let whole = disc(pen, v2(0.0, 0.0), v2(1.0, 1.0));
+        pen.canvas.fill(&whole.softened(1.1 * unit).inside(&ball), tone.ring, 0.55);
+        pen.canvas.fill(&whole, tone.ring, 1.0);
+        let inner = disc(pen, v2(0.0, 0.0), v2(0.89, 0.92));
+        let split = center.y + size.y * 0.05;
+        let above = pen.gradient(v2(center.x, center.y - size.y * 0.75), v2(center.x, split), tone.iris_top, tone.iris);
+        pen.canvas.fill(&inner, above, 1.0);
+        let below = pen.mask_of(Path::rectangle(center.x - size.x * 2.0, split, size.x * 4.0, size.y * 2.0)).inside(&inner);
+        let light = pen.gradient(v2(center.x, split), v2(center.x, center.y + size.y * 0.8), tone.iris, tone.iris_low);
+        pen.canvas.fill(&below, light, 1.0);
+
+        for i in 0..44 {
+            let angle = (i as f32 + hash(i, 1, 9)) / 44.0 * std::f32::consts::TAU;
+            let (s, c) = angle.sin_cos();
+            let ray = |r: f32| v2(center.x + c * size.x * r, center.y + s * size.y * r);
+            let line = [ray(lerp(0.40, 0.55, hash(i, 2, 9))), ray(lerp(0.74, 0.92, hash(i, 3, 9)))];
+            let mask = pen.canvas.mask(&genga::raster::stroke(
+                &line.map(|p| pen.put(p)),
+                Nib::new(lerp(0.7, 1.7, hash(i, 4, 9)) * unit, 0.2, 0.6),
+            ));
+            let bright = hash(i, 5, 9) > 0.5;
+            pen.canvas.fill(&mask.inside(&inner), if bright { tone.iris_low } else { tone.iris_top }, 0.5);
+        }
+
+        let crescent = disc(pen, v2(0.0, size.y * 0.10), v2(0.80, 0.80)).outside(&disc(pen, v2(0.0, -size.y * 0.16), v2(0.86, 0.84)));
+        pen.canvas.fill(&crescent.softened(1.2 * unit).inside(&inner), tone.glow, 0.85);
+        let pupil = disc(pen, v2(0.0, -size.y * 0.02), v2(0.44, 0.46));
+        pen.canvas.fill(&pupil.softened(1.2 * unit).inside(&ball), tone.pupil, 0.6);
+        pen.canvas.fill(&pupil, tone.pupil, 1.0);
+
+        let height = (bottom - top).length();
+        let lowered = pen.mask_of(Path::polygon(opening.iter().map(|p| *p + v2(0.0, height * 0.24)).collect()));
+        let shadow = ball.clone().outside(&lowered);
+        pen.canvas.multiply(&shadow.softened(0.9 * unit).inside(&ball), tone.ball_shade.lerp(tone.iris_top, 0.35), 0.75);
+
+        let glint = disc(pen, v2(size.x * shape.glint.x, size.y * shape.glint.y), shape.glint_size);
+        pen.canvas.fill(&glint, tone.glint, 1.0);
+        let small = disc(pen, v2(-size.x * shape.glint.x * 0.9, size.y * 0.42), shape.glint_size * 0.45);
+        pen.canvas.fill(&small, tone.glint, 0.9);
+        let wet = [v2(center.x - size.x * 0.9, pick(&lower, 0.4).y - 2.6), v2(center.x, pick(&lower, 0.5).y - 2.4), v2(center.x + size.x * 0.9, pick(&lower, 0.65).y - 2.8)];
+        let wet = pen.canvas.mask(&genga::raster::stroke(&smooth_curve(&wet).iter().map(|p| pen.put(*p)).collect::<Vec<_>>(), Nib::tapered(1.6 * unit)));
+        pen.canvas.fill(&wet.inside(&ball), tone.glint, 0.55);
+    }
+
+    let lash_at = |t: f32| {
+        let [inner, middle, outer] = shape.lash;
+        let thickness = if t < 0.5 { lerp(inner, middle, t * 2.0) } else { lerp(middle, outer, t * 2.0 - 1.0) };
+        thickness * lerp(0.55, 1.0, open)
+    };
+    let count = upper.len();
+    // The far eye runs from right to left, so its normals point the other way.
+    let up = if upper[count - 1].x > upper[0].x { 1.0 } else { -1.0 };
+    let mut lash: Vec<V2> = upper.clone();
+    let corner = upper[count - 1];
+    let above = corner - (upper[count - 1] - upper[count - 3]).normalized().perpendicular() * (up * lash_at(1.0));
+    let wing = corner + v2(shape.wing.x, lerp(shape.wing.y * -0.4 + 3.0, shape.wing.y, open));
+    lash.extend(smooth_curve(&[corner, corner.lerp(wing, 0.5) + v2(0.0, 1.6), wing]));
+    lash.extend(smooth_curve(&[wing, wing.lerp(above, 0.5) + v2(0.0, 1.2), above]));
+    for i in (0..count).rev() {
+        let t = i as f32 / (count - 1) as f32;
+        let normal = (upper[(i + 1).min(count - 1)] - upper[i.saturating_sub(1)]).normalized().perpendicular();
+        lash.push(upper[i] - normal * (up * lash_at(t)));
+    }
+    let lash = pen.mask_of(Path::polygon(lash));
+    pen.canvas.fill(&lash.softened(1.3 * unit), tone.lash_soft, 0.5);
+    pen.canvas.fill(&lash, tone.lash, 1.0);
+    for (t, tip) in shape.spikes {
+        let tip = v2(tip.x, lerp(-tip.y * 0.8 + 4.0, tip.y, open));
+        let (a, b) = (pick(&upper, t - 0.07), pick(&upper, t + 0.07));
+        let root = pick(&upper, *t);
+        let hollow = |side: V2| side.lerp(root + tip, 0.42) + v2(0.0, 1.8);
+        let flick = smooth_curve(&[a, hollow(a), root + tip]).into_iter().chain(smooth_curve(&[root + tip, hollow(b), b]));
+        pen.canvas.fill_path(&Path::polygon(flick.map(|p| pen.put(p)).collect()), tone.lash, 1.0);
+    }
+
+    let outer: Vec<V2> = lower[lower.len() * 2 / 5..].to_vec();
+    pen.ink_points(&outer, Nib::new(2.6, 0.75, 0.1), tone.lash_soft.lerp(tone.lash, 0.45));
+    pen.ink_points(&lower[..lower.len() / 3], Nib::new(1.5, 0.1, 0.8), tone.crease);
+    let crease = between(shape.crease, shape.crease_closed, open);
+    pen.ink_points(&crease, Nib::new(2.1, 0.45, 0.4), tone.crease);
+}

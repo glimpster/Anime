@@ -1,9 +1,11 @@
 use crate::cast::front::{self, Face};
+use crate::cast::mira;
 use crate::cast::hand::{Hand, HandPose, Sleeve};
 use crate::cast::palette::Palette;
 use crate::cast::profile::{self, Profile};
 use genga::canvas::Canvas;
 use genga::encode::write_png;
+use genga::hair::Wind;
 use genga::math::{Affine, Frame, V3, rgb, v2, v3};
 use genga::pen::Pen;
 use genga::post::{Grade, finish};
@@ -13,7 +15,7 @@ use std::io::{Error, Result};
 use std::path::Path;
 
 /// Draws a model sheet of one character part, to check the drawing without rendering a shot.
-pub fn model(name: &str, output: &Path) -> Result<()> {
+pub fn model(name: &str, output: &Path, zoom: Option<[f32; 3]>) -> Result<()> {
     let (width, height) = (1920, 1080);
     let mut canvas = Canvas::new(width, height);
     canvas.flood(rgb(0x9fb0c4));
@@ -31,6 +33,13 @@ pub fn model(name: &str, output: &Path) -> Result<()> {
                 let place = Affine::scale(0.95, 0.95).then(Affine::translate(330.0 + column as f32 * 630.0, 500.0));
                 front::draw(&mut Pen::new(&mut canvas, place, 0), &palette, face);
             }
+        }
+        "mira" => {
+            mira::over_sky(&mut canvas);
+            let [scale, x, y] = zoom.unwrap_or([1.2, 150.0, 60.0]);
+            let place = Affine::translate(-x, -y).then(Affine::scale(scale, scale)).then(Affine::translate(960.0, 540.0));
+            let wind = Wind { time: 0.4, swing: 14.0, push: v2(46.0, -10.0), period: 2.4 };
+            mira::draw(&mut Pen::new(&mut canvas, place, 0), &mira::Pose { wind, ..Default::default() });
         }
         "profile" => {
             let palette = Palette::neutral();
