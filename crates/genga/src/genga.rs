@@ -4,6 +4,7 @@ pub mod encode;
 pub mod eye;
 pub mod figure;
 pub mod form;
+pub mod garden;
 pub mod groom;
 pub mod hair;
 pub mod lips;

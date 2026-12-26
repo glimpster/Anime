@@ -5,7 +5,7 @@ use crate::{backdrop, city, weather};
 use genga::canvas::{Canvas, Paint};
 use genga::figure::{self, Acting, Cloth, Collar, Light, NAPE, Outfit, Panel, Person, Rim, SPINE};
 use genga::form::Stance;
-use genga::hair::Wind;
+use genga::hair::{Wind, on_new_cel};
 use genga::math::{Affine, V2, V3, hash, lerp, rgb, v2, v3};
 use genga::pen::Pen;
 use genga::post::{Grade, finish};
@@ -23,6 +23,7 @@ const SUNSET: Light = Light {
         Some(Rim { toward: v2(-1.0, -0.35), width: 2.6, color: v3(2.1, 0.85, 0.34) }),
         Some(Rim { toward: v2(0.8, -0.7), width: 2.2, color: v3(0.62, 0.52, 0.95) }),
     ],
+    spill: 0.0,
 };
 
 /// One cold window light and the dark.
@@ -36,6 +37,7 @@ const NIGHT: Light = Light {
         Some(Rim { toward: v2(-1.0, -0.4), width: 2.0, color: v3(0.75, 1.0, 1.7) }),
         Some(Rim { toward: v2(1.0, -0.25), width: 2.8, color: v3(1.7, 0.10, 0.12) }),
     ],
+    spill: 0.0,
 };
 
 pub fn lena_evening(time: f32, width: usize, height: usize) -> Vec<u8> {
@@ -109,6 +111,7 @@ const LEAFLIGHT: Light = Light {
         Some(Rim { toward: v2(-0.8, -0.8), width: 2.4, color: v3(1.7, 1.6, 0.95) }),
         Some(Rim { toward: v2(0.9, 0.1), width: 1.6, color: v3(0.36, 0.62, 0.42) }),
     ],
+    spill: 0.0,
 };
 
 /// The blue hour in the snow with the light of a shop window from the right.
@@ -119,6 +122,7 @@ const SNOWLIGHT: Light = Light {
     ambient: v3(0.42, 0.47, 0.76),
     sky: v3(0.78, 0.86, 1.15),
     rims: [Some(Rim { toward: v2(1.0, -0.3), width: 2.4, color: v3(1.9, 1.05, 0.45) }), Some(Rim { toward: v2(-0.9, -0.5), width: 1.8, color: v3(0.36, 0.52, 1.05) })],
+    spill: 0.0,
 };
 
 /// A single lamp at the side of a dark room.
@@ -129,10 +133,11 @@ const LAMPLIGHT: Light = Light {
     ambient: v3(0.20, 0.15, 0.20),
     sky: v3(1.0, 0.74, 0.50),
     rims: [Some(Rim { toward: v2(-1.0, -0.3), width: 2.0, color: v3(1.6, 0.95, 0.42) }), Some(Rim { toward: v2(1.0, -0.5), width: 1.6, color: v3(0.16, 0.22, 0.42) })],
+    spill: 0.0,
 };
 
 /// A shirt that is open at the neck.
-const OPEN_SHIRT: Collar = Collar {
+pub const OPEN_SHIRT: Collar = Collar {
     opening: "-47,204! 47,204! 68,258 97,312! 131,288 173,270 288,256 436,253! 436,380! -436,380! -436,253! -288,256 -173,270 -131,288 -97,312! -68,258",
     seams: &["61,236 80,266 99,298 126,279"],
     ..people::SHIRT_COLLAR
@@ -140,7 +145,7 @@ const OPEN_SHIRT: Collar = Collar {
 
 const OPEN_NECK: &str = "-99,253! 99,253! 66,278 35,344 0,390! -35,344 -66,278!";
 
-const OPEN_JACKET: &[Panel] = &[
+pub const OPEN_JACKET: &[Panel] = &[
     Panel {
         cloth: people::LINEN,
         shape: "-135,266! -73,261! -59,288 -35,344 0,390! 35,344 59,288 73,261! 135,266! 122,360 85,480 35,600 0,640 -35,600 -85,480 -122,360!",
@@ -155,7 +160,7 @@ const OPEN_JACKET: &[Panel] = &[
 ];
 
 /// The same for a narrow neck.
-const OPEN_BLOUSE: Collar = Collar {
+pub const OPEN_BLOUSE: Collar = Collar {
     plan: Plan {
         width: "0,205 83,207 87,213 97,229 109,244 122,259 131,276 135,292 0,302",
         front: "-60,205 20,207 24,213 29,229 42,244 61,259 85,276 98,292 -60,302",
@@ -168,25 +173,37 @@ const OPEN_BLOUSE: Collar = Collar {
     seams: &["54,218 73,244 90,270 116,256"],
 };
 
-const OPEN_BLOUSE_NECK: &str = "-78,227! 78,227! 57,253 33,310 0,352! -33,310 -57,253!";
+pub const OPEN_BLOUSE_NECK: &str = "-78,227! 78,227! 57,253 33,310 0,352! -33,310 -57,253!";
 
 /// A person in front of a finished background. `middle` is the place between the eyes, for a picture 1080 high.
-struct Setting<'a> {
-    person: &'a Person,
-    light: &'a Light,
-    middle: V2,
-    zoom: f32,
+pub struct Setting<'a> {
+    pub person: &'a Person,
+    pub light: &'a Light,
+    pub middle: V2,
+    pub zoom: f32,
+    /// The air between the viewer and the person, and how much of it there is, 0..1. It gives dark clothes and hair the
+    /// colour of the place.
+    pub air: (V3, f32),
 }
 
-fn set(canvas: &mut Canvas, setting: &Setting, acting: &Acting) {
+pub fn set(canvas: &mut Canvas, setting: &Setting, acting: &Acting) {
     let scale = canvas.height as f32 / 1080.0;
     let place = Affine::scale(setting.zoom * scale, setting.zoom * scale).then(Affine::translate(setting.middle.x * scale, setting.middle.y * scale));
     let mut pen = Pen::new(canvas, place, 0);
     pen.weight = (1.7 / setting.zoom).clamp(0.6, 1.0);
-    figure::draw(&mut pen, setting.person, acting, setting.light);
+    let mut cel = on_new_cel(&pen, |pen| figure::draw(pen, setting.person, acting, setting.light));
+    let (air, amount) = setting.air;
+    let height = cel.height as f32;
+    cel.adjust(|_, y, p| {
+        // Near the ground the air is thicker.
+        let amount = amount * lerp(0.6, 1.4, y / height);
+        let mixed = |value: f32, air: f32| lerp(value, air * p[3], amount);
+        [mixed(p[0], air.x), mixed(p[1], air.y), mixed(p[2], air.z), p[3]]
+    });
+    canvas.over(&cel, 1.0);
 }
 
-fn held(turn: f32, nod: f32, tilt: f32) -> (Stance, Stance) {
+pub fn held(turn: f32, nod: f32, tilt: f32) -> (Stance, Stance) {
     (Stance { turn, nod, tilt, pivot: NAPE }, Stance { turn: turn * 0.35, nod: 0.0, tilt: tilt * 0.3, pivot: SPINE })
 }
 
@@ -218,7 +235,7 @@ pub fn aoi_leaves(time: f32, width: usize, height: usize) -> Vec<u8> {
         },
         ..studies::aoi()
     };
-    set(&mut canvas, &Setting { person: &person, light: &LEAFLIGHT, middle: v2(1010.0, 500.0), zoom: 1.75 }, &acting);
+    set(&mut canvas, &Setting { person: &person, light: &LEAFLIGHT, middle: v2(1010.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &acting);
     finish(&canvas, &Grade { bloom: 0.60, bloom_from: 0.95, vignette: 0.18, grain: 0.010, saturation: 1.06, ..Grade::default() }, 0)
 }
 
@@ -253,7 +270,7 @@ pub fn ren_evening(time: f32, width: usize, height: usize) -> Vec<u8> {
         wind: Wind { time: time + 0.4, swing: 8.0, push: v2(26.0, -8.0), period: 2.4 },
         scene: Some(&scene),
     };
-    set(&mut canvas, &Setting { person: &person, light: &SUNSET, middle: v2(1080.0, 500.0), zoom: 1.75 }, &acting);
+    set(&mut canvas, &Setting { person: &person, light: &SUNSET, middle: v2(1080.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &acting);
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.95, vignette: 0.24, grain: 0.012, saturation: 1.06, ..Grade::default() }, 0)
 }
 
@@ -299,7 +316,7 @@ pub fn shiori_snow(_time: f32, width: usize, height: usize) -> Vec<u8> {
     };
     let (head, chest) = held(-0.42, 0.10, 0.08);
     let acting = Acting { open: 0.72, gaze: v2(5.0, 1.0), smile: 0.16, lead: 0.5, wind: Wind { time: 0.3, swing: 8.0, push: v2(-24.0, -6.0), period: 2.4 }, scene: Some(&scene), ..Acting::calm(head, chest) };
-    set(&mut canvas, &Setting { person: &person, light: &SNOWLIGHT, middle: v2(880.0, 500.0), zoom: 1.75 }, &acting);
+    set(&mut canvas, &Setting { person: &person, light: &SNOWLIGHT, middle: v2(880.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &acting);
     snowfall(&mut canvas, 46, [6.0, 26.0], 7.0, 9);
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.95, vignette: 0.30, grain: 0.012, ..Grade::default() }, 0)
 }
@@ -327,6 +344,6 @@ pub fn genzo_lamp(_time: f32, width: usize, height: usize) -> Vec<u8> {
     };
     let (head, chest) = held(0.46, 0.10, 0.05);
     let acting = Acting { open: 0.72, gaze: v2(-7.0, 0.0), smile: -0.25, brows: v2(0.35, -0.1), lead: 0.5, ..Acting::calm(head, chest) };
-    set(&mut canvas, &Setting { person: &person, light: &LAMPLIGHT, middle: v2(1060.0, 500.0), zoom: 1.75 }, &acting);
+    set(&mut canvas, &Setting { person: &person, light: &LAMPLIGHT, middle: v2(1060.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &acting);
     finish(&canvas, &Grade { bloom: 0.45, bloom_from: 0.95, vignette: 0.48, grain: 0.018, contrast: 1.10, ..Grade::default() }, 0)
 }

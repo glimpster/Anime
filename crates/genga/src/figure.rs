@@ -236,6 +236,8 @@ pub struct Light {
     pub sky: V3,
     /// Lights from behind that draw a bright edge: direction in the picture, width in drawing units, colour.
     pub rims: [Option<Rim>; 2],
+    /// How much light from behind slips past the hair and draws small bright shapes on a face in the shade, 0..1.
+    pub spill: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -248,7 +250,7 @@ pub struct Rim {
 impl Light {
     /// Plain daylight, to judge a drawing.
     pub const STUDIO: Light =
-        Light { toward: v3(-0.50, -0.44, 0.74), border: 0.12, key: V3::splat(1.0), ambient: V3::splat(1.0), sky: V3::splat(1.0), rims: [None, None] };
+        Light { toward: v3(-0.50, -0.44, 0.74), border: 0.12, key: V3::splat(1.0), ambient: V3::splat(1.0), sky: V3::splat(1.0), rims: [None, None], spill: 0.0 };
 
     fn on_skin(&self, tone: &SkinTone) -> SkinTone {
         SkinTone {
@@ -271,7 +273,8 @@ impl Light {
             shade: tone.shade * self.ambient,
             strand: tone.strand * self.ambient,
             shine: tone.shine * self.sky,
-            line: tone.line * self.ambient,
+            // Black lines would vanish on hair in the shade. There the light behind it shows the locks.
+            line: if self.spill > 0.0 { (tone.shade * self.ambient).lerp(tone.shine * self.sky, 0.07) } else { tone.line * self.ambient },
         }
     }
 
@@ -280,7 +283,8 @@ impl Light {
     }
 
     fn on_eye(&self, tone: &EyeTone) -> EyeTone {
-        let between = self.key.lerp(self.ambient, 0.35);
+        // In a face that lies in the shade, the eyes lie in the shade too. They only catch a little more light.
+        let between = if self.spill > 0.0 { self.ambient * 1.25 } else { self.key.lerp(self.ambient, 0.35) };
         EyeTone {
             ball: tone.ball * between,
             ball_shade: tone.ball_shade * self.ambient,
@@ -289,7 +293,7 @@ impl Light {
             iris_low: tone.iris_low * between,
             ring: tone.ring * self.ambient,
             pupil: tone.pupil * self.ambient,
-            glint: tone.glint,
+            glint: if self.spill > 0.0 { tone.glint * self.key.lerp(V3::splat(1.0), 0.35) } else { tone.glint },
             glow: tone.glow * self.key,
             lash: tone.lash * self.ambient,
             lash_soft: tone.lash_soft * self.ambient,
@@ -313,14 +317,22 @@ const COLLAR: u16 = 3;
 pub fn draw(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     let unit = pen.unit();
     let mut cel = on_new_cel(pen, |pen| draw_unlit(pen, person, acting, light));
+    light_edges(&mut cel, light, unit);
+    pen.canvas.over(&cel, 1.0);
+}
+
+/// Draws the lights from behind on the edges of a finished cel.
+pub fn light_edges(cel: &mut Canvas, light: &Light, unit: f32) {
+    // A thin tip of hair is all edge. It would burn like a wire, so it gets less light.
+    let mut body = cel.alpha().softened(5.0 * unit);
+    body.coverage.iter_mut().for_each(|c| *c = smoothstep(0.22, 0.46, *c));
     for rim in light.rims.iter().flatten() {
         let toward = rim.toward.normalized();
         let wide = cel.rim(toward * (rim.width * 5.0 * unit)).softened(rim.width * 2.4 * unit);
         cel.glow(&wide, rim.color, 0.20);
-        let edge = cel.rim(toward * (rim.width * unit)).softened(0.5 * unit);
+        let edge = cel.rim(toward * (rim.width * unit)).softened(0.5 * unit).inside(&body);
         cel.glow(&edge, rim.color, 1.0);
     }
-    pen.canvas.over(&cel, 1.0);
 }
 
 fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
@@ -370,7 +382,7 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         let gap = if collar.opening.is_empty() { Path::polygon(Vec::new()) } else { shape(collar.opening) };
         relief.add(COLLAR, &Open { form, gap }, &between);
     }
-    let finish = Finish { tone: person.hair_tone, gloss: person.gloss, toward, border: light.border + 0.14 };
+    let finish = Finish { tone: person.hair_tone, gloss: person.gloss, toward, border: light.border.min(0.34) + 0.14 };
     let ears = ears(pen, person, &head, &stance);
     let hair = groom(person.hair, &head, &stance, &acting.wind, pen, &[&relief, &ears]);
     let back = on_new_cel(pen, |pen| {
@@ -378,6 +390,8 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         hair.draw_behind(pen, &finish);
     });
     pen.canvas.over(&back, 1.0);
+    // Without this layer a hair-thin gap stays open where two parts of the body meet, and the rim lights shine through.
+    pen.canvas.fill(&relief.mask(|spot| (spot.part != HEAD) as u8 as f32), person.outfit.base.shade, 1.0);
 
     let dark = relief.above(|spot| light.border - spot.normal.dot(toward)).joined(&relief.cast(toward, 170.0, 7.0));
     let dark = dark.calmed(&relief.mask(|_| 1.0), 1.5 * unit);
@@ -416,7 +430,7 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         }
     }
     let skin = relief.part(HEAD);
-    let eyes = draw_face(pen, person, acting, &head, &relief, &skin, &dark, toward);
+    let eyes = draw_face(pen, person, acting, &head, &relief, &skin, &dark, toward, light.spill);
 
     let mut front_eyes = Vec::new();
     let front = on_new_cel(pen, |pen| {
@@ -430,7 +444,9 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     let near = hair.roots().shifted((fall + v2(0.0, 4.0)) * unit).softened(5.0 * unit).scaled(5.0);
     let shadow = front.cast((fall + v2(0.0, 4.0)) * unit).outside(&near).calmed(&skin, 2.6 * unit);
     let darker = person.skin.shade / person.skin.lit.max(V3::splat(1e-3));
-    pen.canvas.multiply(&shadow, darker, 0.9);
+    pen.canvas.multiply(&shadow.clone().outside(&dark), darker, 0.9);
+    // Skin that lies in the shade already loses only a little more light.
+    pen.canvas.multiply(&shadow.clone().inside(&dark), V3::splat(0.80), 1.0);
     // Wet eyes stay brighter than the skin around them, also in the shadow of the hair.
     for mut eye in eyes {
         eye.multiply(&shadow, darker, 0.3);
@@ -665,9 +681,17 @@ pub fn eye_frame(head: &Sculpt, stance: &Stance, at: V2, size: f32) -> EyeFrame 
     EyeFrame { middle: chart(at) + back - inward, across: direction * wide, down, back }
 }
 
+/// Where light from behind meets a face: on the cheek below the eye, beside the ridge of the nose, and at the jaw. The
+/// shapes lie on the side of the light.
+const SPILL: [&str; 3] = [
+    "30,30! 46,33 68,36! 62,56 50,86 41,118! 38,88 33,58",
+    "1,22! 5,46 9,68! 4,78 1,68!",
+    "30,172! 50,158 72,134 90,104! 82,136 58,164 38,182!",
+];
+
 /// Draws nose and mouth, and gives back one cel for each eye with its brow.
 #[allow(clippy::too_many_arguments)]
-fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, relief: &Relief, skin: &Mask, dark: &Mask, toward: V3) -> Vec<Canvas> {
+fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, relief: &Relief, skin: &Mask, dark: &Mask, toward: V3, spill: f32) -> Vec<Canvas> {
     let stance = &acting.head;
     let tone = &person.skin;
     let unit = pen.unit();
@@ -681,6 +705,15 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
             let area = pen.mask(hollow).inside(skin);
             pen.canvas.fill(&area.softened(1.6 * unit).inside(skin).outside(dark), tone.edge, 0.4);
             pen.canvas.fill(&area.outside(dark), tone.shade, 1.0);
+        }
+    }
+    if spill > 0.0 {
+        let half = |p: V2| chart(v2(p.x * toward.x.signum(), p.y));
+        let pen = pen.with_bend(&half);
+        for place in SPILL {
+            let area = pen.mask(place).inside(skin).inside(dark);
+            pen.canvas.fill(&area.softened(2.2 * unit).inside(skin), tone.edge, 0.35 * spill);
+            pen.canvas.fill(&area, tone.lit, spill);
         }
     }
     // The nose hides a part of the face only between the three-quarter view and the profile.

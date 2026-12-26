@@ -50,6 +50,12 @@ pub fn evening(width: usize, height: usize) -> Canvas {
     })
 }
 
+/// A sky without anything in front of it.
+pub fn sky_plate(name: &str, sky: &Sky, view: Outlook, sun_radius: f32, width: usize, height: usize) -> Canvas {
+    let name = format!("{name}-{width}x{height}-{:016x}", fingerprint(&(sky, view, sun_radius.to_bits())));
+    cached(&name, || sky.paint(view, sun_radius, width * 2, height * 2).halved())
+}
+
 pub fn water_line(view: Outlook, height: usize) -> f32 {
     height as f32 * (view.horizon + 0.0055)
 }

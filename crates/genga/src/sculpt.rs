@@ -204,7 +204,8 @@ impl Sculpt {
         let ([mouth, drop], [nose, chin]) = (self.jaw, self.lean);
         let tip = self.nose.map_or(0.0, |nose| nose.tip);
         let bend = lerp(nose * smoothstep(-20.0, tip, p.y), chin, smoothstep(tip, self.bottom, p.y));
-        let sunk = v3(0.0, drop, -0.35 * drop) * smoothstep(mouth, lerp(mouth, self.bottom, 0.5), p.y);
+        // A closed jaw has its joint at the lowest level. No share of the way from there to the bottom exists.
+        let sunk = if drop == 0.0 { V3::ZERO } else { v3(0.0, drop, -0.35 * drop) * smoothstep(mouth, lerp(mouth, self.bottom, 0.5), p.y) };
         p + (v3(bend, 0.0, 0.0) + sunk) * smoothstep(-30.0, 75.0, p.z)
     }
 
@@ -381,5 +382,17 @@ impl Form for Sculpt {
 
     fn lit_surface(&self, around: f32, height: f32) -> V3 {
         self.settled(self.with_hills(self.section(around, height, &self.lit_front), around, height, |hill| hill.shaded))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_point_on_the_lowest_level_of_a_part_stays_a_number() {
+        let plan = Plan { width: "0,0 40,20 50,60 0,80", front: "0,0 40,20 40,60 0,80", back: "0,0 -40,20 -40,60 0,80", middle: "0,0 0,80", round: Round::Square("2.25,0 2.25,80"), slant: 0.0, nose: None, hills: &[] };
+        let settled = Sculpt::new(&plan).settled(v3(10.0, 80.0, 5.0));
+        assert!(settled.length().is_finite());
     }
 }

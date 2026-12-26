@@ -1,7 +1,7 @@
 //! The Frankfurt skyline, drawn in metres and placed on the horizon of a picture.
 
 use genga::canvas::{Canvas, Paint};
-use genga::math::{V2, V3, hash, lerp, rgb, v2};
+use genga::math::{V2, V3, hash, lerp, rgb, smoothstep, v2};
 use genga::raster::{Nib, Path, smooth_curve};
 
 #[derive(Clone, Copy, Debug)]
@@ -147,4 +147,97 @@ pub fn footbridge(canvas: &mut Canvas, site: &Site, color: V3) {
     let points: Vec<V2> = (0..=6).map(|i| site.at(-1500.0 + i as f32 * 500.0, if i % 2 == 0 { 16.0 } else { 44.0 })).collect();
     canvas.ink(&smooth_curve(&points), Nib::even(1.6), color, 0.9);
     canvas.ink(&[site.at(-1600.0, 15.0), site.at(1600.0, 15.0)], Nib::even(2.4), color, 0.9);
+}
+
+/// The light of a night city.
+#[derive(Clone, Copy, Debug)]
+pub struct Night {
+    pub wall: V3,
+    /// The lit air between the houses, which grows brighter toward the streets.
+    pub haze: V3,
+    pub windows: [V3; 3],
+    pub signs: [V3; 3],
+}
+
+/// Rows of tall houses at night, from the far haze to the near dark. `ground` is the height of the streets.
+pub fn metropolis(canvas: &mut Canvas, ground: f32, night: &Night, seed: i32) {
+    let s = canvas.height as f32 / 1080.0;
+    let wide = canvas.width as f32 / s;
+    const LAYERS: i32 = 5;
+    for layer in 0..LAYERS {
+        let near = layer as f32 / (LAYERS - 1) as f32;
+        let wall = night.wall.lerp(night.haze, 0.62 * (1.0 - near).powf(1.2));
+        let cell = lerp(5.0, 13.0, near);
+        let mut x = -60.0 * hash(layer, 1, seed) - 20.0;
+        let mut i = layer * 1000;
+        while x < wide {
+            let random = |k: i32| hash(i, k, seed);
+            let columns = lerp(6.0, 15.0, random(1)).floor();
+            let breadth = columns * cell + cell;
+            let tall = lerp(230.0, 560.0, random(2).powf(1.4)) * lerp(1.0, 1.05, near) * lerp(0.75, 1.0, random(3));
+            let top = ground - tall;
+            let house = canvas.mask(&Path::rectangle(x * s, top * s, breadth * s, (tall + 200.0) * s));
+            canvas.fill(&house, Paint::Linear { from: v2(0.0, top * s), to: v2(0.0, ground * s), start: wall, end: wall.lerp(night.haze, 0.55) }, 1.0);
+            canvas.fill_path(&Path::rectangle(x * s, top * s, cell * 0.35 * s, (tall + 200.0) * s), wall * 1.9, 0.8);
+            // A tower often ends in a smaller block with a tank or a mast.
+            if random(4) > 0.35 {
+                let (left, small) = (x + breadth * 0.2, breadth * lerp(0.3, 0.6, random(5)));
+                canvas.fill_path(&Path::rectangle(left * s, (top - cell * 2.2) * s, small * s, cell * 2.4 * s), wall, 1.0);
+                let mast = left + small * random(6);
+                let tip = top - cell * lerp(4.0, 10.0, random(7));
+                canvas.ink(&[v2(mast * s, top * s), v2(mast * s, tip * s)], Nib::new(cell * 0.32 * s, 1.0, 0.4), wall, 1.0);
+                canvas.fill_path(&Path::ellipse(v2(mast * s, tip * s), 1.6 * s, 1.6 * s), rgb(0xff4030) * 2.2, 1.0);
+            }
+            let style = random(8);
+            let color = night.windows[(random(9) * 2.99) as usize];
+            let mut panes = [Path::default(), Path::default()];
+            for row in 0..(tall / (cell * 1.35)) as i32 {
+                // Some floors are lit from end to end, most have single lamps.
+                let floor = hash(i, row, seed + 1);
+                for column in 0..columns as i32 {
+                    let lamp = hash(column + i * 31, row, seed + 2);
+                    let lit = if style > 0.72 { floor > 0.42 } else if style < 0.2 { hash(i, column, seed + 3) > 0.55 && lamp > 0.25 } else { lamp > lerp(0.62, 0.84, random(10)) };
+                    let pane = Path::rectangle(
+                        (x + cell * (0.72 + column as f32)) * s,
+                        (top + cell * (0.8 + row as f32 * 1.35)) * s,
+                        cell * if style > 0.72 { 0.94 } else { 0.58 } * s,
+                        cell * 0.62 * s,
+                    );
+                    if lit {
+                        panes[(lamp > 0.93) as usize].contours.extend(pane.contours);
+                    }
+                }
+            }
+            canvas.fill_path(&panes[0], color * lerp(0.35, 0.85, near), 0.9);
+            canvas.fill_path(&panes[1], color * lerp(0.8, 2.0, near), 1.0);
+            if near > 0.4 && random(11) > 0.55 {
+                sign(canvas, v2(x + breadth * lerp(0.05, 0.7, random(12)), top + tall * lerp(0.25, 0.6, random(13))), cell * 1.9, night.signs[(random(14) * 2.99) as usize], seed + i);
+            }
+            x += breadth + lerp(-10.0, 26.0, random(15));
+            i += 1;
+        }
+        let depth = (1.0 - near) * 0.42 + 0.08;
+        canvas.veil(night.haze, |_, y| depth * smoothstep((ground - 520.0) * s, ground * s, y));
+    }
+}
+
+/// An upright sign with strokes that look like writing from far away.
+fn sign(canvas: &mut Canvas, at: V2, size: f32, color: V3, seed: i32) {
+    let s = canvas.height as f32 / 1080.0;
+    let count = 3 + (hash(seed, 1, 5) * 3.99) as i32;
+    let (width, height) = (size * 1.3, size * 1.18 * count as f32 + size * 0.3);
+    let board = canvas.mask(&Path::rectangle(at.x * s, at.y * s, width * s, height * s));
+    let halo = board.softened(size * 0.9 * s);
+    canvas.glow(&halo, color, 0.5);
+    canvas.fill(&board, color * 0.35, 1.0);
+    canvas.ink(&[v2(at.x, at.y), v2(at.x + width, at.y), v2(at.x + width, at.y + height), v2(at.x, at.y + height), v2(at.x, at.y)].map(|p| p * s), Nib::even(size * 0.08 * s), color * 2.4, 1.0);
+    for letter in 0..count {
+        let corner = at + v2(size * 0.2, size * (0.22 + 1.18 * letter as f32));
+        for stroke in 0..5 {
+            let random = |k: i32| hash(seed + letter * 7 + stroke * 77, k, 6);
+            let from = corner + v2(random(1), random(2)) * (size * 0.9);
+            let to = if random(3) > 0.5 { v2(corner.x + size * 0.9 * random(4), from.y) } else { v2(from.x, corner.y + size * 0.9 * random(4)) };
+            canvas.ink(&[from * s, to * s], Nib::even(size * 0.11 * s), color * 2.6, 1.0);
+        }
+    }
 }
