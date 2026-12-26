@@ -2,6 +2,7 @@
 
 use crate::brush::{brow, contour, stitches};
 use crate::canvas::Canvas;
+use crate::costume::Costume;
 use crate::eye::{self, EyeShape, EyeTone, Glance};
 use crate::form::{Form, Knot, Net, Relief, Stance, flat};
 use crate::groom::{Finish, Gloss, Tuft, groom};
@@ -214,12 +215,14 @@ pub struct Acting<'a> {
     pub lead: f32,
     pub wind: Wind,
     pub scene: Option<&'a Canvas>,
+    /// A body drawn by hand for this moment. It takes the place of the outfit.
+    pub costume: Option<&'a Costume>,
 }
 
 impl Acting<'_> {
     /// Looks ahead without any feeling.
     pub const fn calm(head: Stance, chest: Stance) -> Self {
-        Acting { head, chest, open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.0, brows: v2(0.0, 0.0), lead: 0.0, wind: Wind::STILL, scene: None }
+        Acting { head, chest, open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.0, brows: v2(0.0, 0.0), lead: 0.0, wind: Wind::STILL, scene: None, costume: None }
     }
 }
 
@@ -278,13 +281,13 @@ impl Light {
         }
     }
 
-    fn on_cloth(&self, cloth: &Cloth) -> Cloth {
+    pub fn on_cloth(&self, cloth: &Cloth) -> Cloth {
         Cloth { lit: cloth.lit * self.key, shade: cloth.shade * self.ambient, deep: cloth.deep * self.ambient, line: cloth.line * self.ambient, ..*cloth }
     }
 
     fn on_eye(&self, tone: &EyeTone) -> EyeTone {
         // In a face that lies in the shade, the eyes lie in the shade too. They only catch a little more light.
-        let between = if self.spill > 0.0 { self.ambient * 1.25 } else { self.key.lerp(self.ambient, 0.35) };
+        let between = if self.spill > 0.0 { self.ambient * 1.10 } else { self.key.lerp(self.ambient, 0.35) };
         EyeTone {
             ball: tone.ball * between,
             ball_shade: tone.ball_shade * self.ambient,
@@ -293,7 +296,7 @@ impl Light {
             iris_low: tone.iris_low * between,
             ring: tone.ring * self.ambient,
             pupil: tone.pupil * self.ambient,
-            glint: if self.spill > 0.0 { tone.glint * self.key.lerp(V3::splat(1.0), 0.35) } else { tone.glint },
+            glint: if self.spill > 0.0 { tone.glint * self.key.lerp(V3::splat(1.0), 0.20) } else { tone.glint },
             glow: tone.glow * self.key,
             lash: tone.lash * self.ambient,
             lash_soft: tone.lash_soft * self.ambient,
@@ -324,8 +327,8 @@ pub fn draw(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
 /// Draws the lights from behind on the edges of a finished cel.
 pub fn light_edges(cel: &mut Canvas, light: &Light, unit: f32) {
     // A thin tip of hair is all edge. It would burn like a wire, so it gets less light.
-    let mut body = cel.alpha().softened(5.0 * unit);
-    body.coverage.iter_mut().for_each(|c| *c = smoothstep(0.22, 0.46, *c));
+    let mut body = cel.alpha().softened(6.0 * unit);
+    body.coverage.iter_mut().for_each(|c| *c = smoothstep(0.30, 0.52, *c));
     for rim in light.rims.iter().flatten() {
         let toward = rim.toward.normalized();
         let wide = cel.rim(toward * (rim.width * 5.0 * unit)).softened(rim.width * 2.4 * unit);
@@ -377,7 +380,7 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     relief.add(HEAD, &head, &stance);
     relief.add(NECK, &neck, &between);
     relief.add(CHEST, &chest, &acting.chest);
-    let collar = person.outfit.collar.map(|collar| (Sculpt::new(&collar.plan), collar));
+    let collar = person.outfit.collar.filter(|_| acting.costume.is_none()).map(|collar| (Sculpt::new(&collar.plan), collar));
     if let Some((form, collar)) = &collar {
         let gap = if collar.opening.is_empty() { Path::polygon(Vec::new()) } else { shape(collar.opening) };
         relief.add(COLLAR, &Open { form, gap }, &between);
@@ -390,9 +393,6 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         hair.draw_behind(pen, &finish);
     });
     pen.canvas.over(&back, 1.0);
-    // Without this layer a hair-thin gap stays open where two parts of the body meet, and the rim lights shine through.
-    pen.canvas.fill(&relief.mask(|spot| (spot.part != HEAD) as u8 as f32), person.outfit.base.shade, 1.0);
-
     let dark = relief.above(|spot| light.border - spot.normal.dot(toward)).joined(&relief.cast(toward, 170.0, 7.0));
     let dark = dark.calmed(&relief.mask(|_| 1.0), 1.5 * unit);
 
@@ -401,9 +401,7 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
             draw_ear(pen, person, &head, &stance, side, toward);
         }
     }
-    if person.outfit.neckline.is_empty() {
-        draw_skin(pen, person, &head, &relief, &dark, toward, &[NECK]);
-    } else {
+    let throat = |pen: &mut Pen| {
         draw_skin(pen, person, &head, &relief, &dark, toward, &[NECK, CHEST]);
         for (form, held, part, lines) in [(&neck, &between, NECK, person.throat.neck), (&chest, &acting.chest, CHEST, person.throat.chest)] {
             let chart = form.chart(held);
@@ -415,14 +413,35 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
                 }
             }
         }
+    };
+    // Below the whole body lies one closed layer. Without it a hair-thin gap stays open where two parts of the body
+    // meet, and the light from behind shines through.
+    let below = relief.mask(|_| 1.0);
+    if let Some(costume) = acting.costume {
+        costume.draw(pen, costume.behind, light);
+        let mut body = on_new_cel(pen, |pen| {
+            pen.canvas.fill(&below, person.skin.shade, 1.0);
+            throat(pen);
+        });
+        // The shoulders of the form may be wider than those of the drawing.
+        body.keep(&pen.mask(costume.bare).joined(&relief.mask(|spot| matches!(spot.part, HEAD | NECK) as u8 as f32)));
+        pen.canvas.over(&body, 1.0);
+        costume.draw(pen, costume.front, light);
+    } else {
+        pen.canvas.fill(&below, person.outfit.base.shade, 1.0);
+        if person.outfit.neckline.is_empty() {
+            draw_skin(pen, person, &head, &relief, &dark, toward, &[NECK]);
+        } else {
+            throat(pen);
+        }
+        let body = garment(pen, &person.outfit, &neck, &chest, &acting.chest, &relief).calmed(&relief.mask(|spot| (spot.part == CHEST || spot.part == NECK) as u8 as f32), 8.0 * unit);
+        draw_base(pen, &person.outfit, &chest, &acting.chest, &relief, &body, &dark, toward);
+        draw_panels(pen, person.outfit.panels.iter().filter(|panel| !panel.outer), light, &chest, &acting.chest, &relief, &dark);
+        if let Some((form, collar)) = &collar {
+            draw_collar(pen, form, collar, &between, &relief, &dark, toward);
+        }
+        draw_panels(pen, person.outfit.panels.iter().filter(|panel| panel.outer), light, &chest, &acting.chest, &relief, &dark);
     }
-    let body = garment(pen, &person.outfit, &neck, &chest, &acting.chest, &relief).calmed(&relief.mask(|spot| (spot.part == CHEST || spot.part == NECK) as u8 as f32), 8.0 * unit);
-    draw_base(pen, &person.outfit, &chest, &acting.chest, &relief, &body, &dark, toward);
-    draw_panels(pen, person.outfit.panels.iter().filter(|panel| !panel.outer), light, &chest, &acting.chest, &relief, &dark);
-    if let Some((form, collar)) = &collar {
-        draw_collar(pen, form, collar, &between, &relief, &dark, toward);
-    }
-    draw_panels(pen, person.outfit.panels.iter().filter(|panel| panel.outer), light, &chest, &acting.chest, &relief, &dark);
     draw_skin(pen, person, &head, &relief, &dark, toward, &[HEAD]);
     for side in [-1.0, 1.0] {
         if stance.turn * side >= 0.20 {
@@ -464,31 +483,41 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     for eye in front_eyes {
         pen.canvas.over(&eye, person.sheer);
     }
+    if let Some(costume) = acting.costume {
+        costume.draw(pen, costume.over, light);
+    }
 }
 
 fn draw_skin(pen: &mut Pen, person: &Person, head: &Sculpt, relief: &Relief, dark: &Mask, toward: V3, parts: &[u16]) {
     let tone = &person.skin;
     let unit = pen.unit();
     let skin = relief.mask(|spot| parts.contains(&spot.part) as u8 as f32);
-    pen.canvas.fill(&skin, tone.lit, 1.0);
-    let turned = relief.mask(|spot| if parts.contains(&spot.part) { smoothstep(0.75, 0.2, spot.normal.z) } else { 0.0 });
-    pen.canvas.fill(&turned.softened(3.0 * unit).inside(&skin), tone.turned, 0.6);
-    let dark = dark.clone().inside(&skin);
-    pen.canvas.fill(&dark.softened(2.4 * unit).inside(&skin), tone.edge, 0.7);
-    pen.canvas.fill(&dark, tone.shade, 1.0);
-    // Shadows grow deeper where the skin turns away from the light, and on the neck close to the chin.
-    let deep = relief.mask(|spot| {
-        let away = smoothstep(-0.10, -0.75, spot.normal.dot(toward));
-        let covered = if spot.part == NECK { smoothstep(0.55, 0.25, spot.height) } else { 0.0 };
-        if parts.contains(&spot.part) { away.max(covered) } else { 0.0 }
+    // All tones reach a little over the edge, and the edge is cut once at the end. If every tone had its own soft edge,
+    // the light tone would shine through the dark one there.
+    let wide = skin.softened(1.5).scaled(8.0);
+    let mut cel = on_new_cel(pen, |pen| {
+        pen.canvas.fill(&wide, tone.lit, 1.0);
+        let turned = relief.mask(|spot| if parts.contains(&spot.part) { smoothstep(0.75, 0.2, spot.normal.z) } else { 0.0 });
+        pen.canvas.fill(&turned.softened(3.0 * unit).inside(&wide), tone.turned, 0.6);
+        let dark = dark.clone().inside(&wide);
+        pen.canvas.fill(&dark.softened(2.4 * unit).inside(&wide), tone.edge, 0.7);
+        pen.canvas.fill(&dark, tone.shade, 1.0);
+        // Shadows grow deeper where the skin turns away from the light, and on the neck close to the chin.
+        let deep = relief.mask(|spot| {
+            let away = smoothstep(-0.10, -0.75, spot.normal.dot(toward));
+            let covered = if spot.part == NECK { smoothstep(0.55, 0.25, spot.height) } else { 0.0 };
+            if parts.contains(&spot.part) { away.max(covered) } else { 0.0 }
+        });
+        pen.canvas.fill(&deep.inside(&dark), tone.deep, 0.8);
     });
-    pen.canvas.fill(&deep.inside(&dark), tone.deep, 0.8);
+    cel.keep(&skin);
+    pen.canvas.over(&cel, 1.0);
     let mut ink = on_new_cel(pen, |pen| contour(pen, &skin, 2.2, toward, tone.line));
     if parts.contains(&HEAD) {
         // The line of the jaw ends below the ear, where the bone sinks into the neck.
         let Ear { bottom, .. } = person.ear;
         let sinking = relief.mask(|spot| if spot.part == HEAD { smoothstep(bottom + 52.0, bottom + 16.0, head.level(spot.height)) } else { 0.0 });
-        let sinking = sinking.softened(3.0 * unit).scaled(2.0).inside(&relief.part(NECK).softened(4.0 * unit).scaled(2.4));
+        let sinking = sinking.softened(4.0 * unit).scaled(4.0).inside(&relief.part(NECK).softened(5.0 * unit).scaled(5.0));
         ink.cut(&sinking);
     }
     pen.canvas.over(&ink, 1.0);
@@ -684,7 +713,7 @@ pub fn eye_frame(head: &Sculpt, stance: &Stance, at: V2, size: f32) -> EyeFrame 
 /// Where light from behind meets a face: on the cheek below the eye, beside the ridge of the nose, and at the jaw. The
 /// shapes lie on the side of the light.
 const SPILL: [&str; 3] = [
-    "30,30! 46,33 68,36! 62,56 50,86 41,118! 38,88 33,58",
+    "26,40! 40,31 56,33 72,46! 59,54 48,74 41,116! 38,88 34,60",
     "1,22! 5,46 9,68! 4,78 1,68!",
     "30,172! 50,158 72,134 90,104! 82,136 58,164 38,182!",
 ];

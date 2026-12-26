@@ -221,7 +221,7 @@ impl Sculpt {
         let outward = v3(p.x, 0.0, p.z - middle).normalized() * (1.0 - up * up).max(0.0).sqrt() + v3(0.0, up, 0.0);
         let outward = outward.normalized();
         // Hair stands up where it grows out of the crown. The skull alone is too flat there.
-        let crown = v3(0.0, -0.5 * gap * up.powi(4), 0.0);
+        let crown = v3(0.0, -0.85 * gap * up.powi(4), 0.0);
         (p + outward * gap + crown, outward)
     }
 

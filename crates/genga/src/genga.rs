@@ -1,5 +1,6 @@
 pub mod brush;
 pub mod canvas;
+pub mod costume;
 pub mod encode;
 pub mod eye;
 pub mod figure;

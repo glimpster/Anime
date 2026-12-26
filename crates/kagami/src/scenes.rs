@@ -1,11 +1,11 @@
 //! Scenes that stand beside the greatest scenes of anime: people who belong to the place around them.
 
-use crate::cast::{people, studies};
-use crate::portrait::{OPEN_BLOUSE, OPEN_JACKET, OPEN_SHIRT, Setting, held, set};
+use crate::cast::{costumes, studies};
 use crate::city::{self, Night};
+use crate::portrait::{Setting, held, set};
 use crate::{backdrop, weather};
 use genga::canvas::Canvas;
-use genga::figure::{Acting, Cloth, Collar, Light, Outfit, Panel, Person, Rim, light_edges};
+use genga::figure::{Acting, Light, Rim, light_edges};
 use genga::garden::{Bark, Plant, Wood, beam, branch, clump, grass, pond, rings, thicket};
 use genga::hair::{Wind, on_new_cel};
 use genga::math::{Affine, V2, V3, hash, lerp, noise2, rgb, smoothstep, v2, v3};
@@ -65,18 +65,12 @@ fn garden(width: usize, height: usize) -> Canvas {
     canvas
 }
 
-/// A jacket leaves the whole front of the shirt free.
-const WIDE_NECK: &str = "-150,244! 150,244! 140,330 80,470 0,560! -80,470 -140,330!";
-
-const TWEED: Cloth = Cloth { lit: rgb(0x8c8f92), shade: rgb(0x6d6b74), deep: rgb(0x4d4b57), line: rgb(0x1c1a22), ribs: 0 };
-const BLOUSE: Cloth = Cloth { lit: rgb(0xe8e6ea), shade: rgb(0xb8b4c2), deep: rgb(0x8f8b9d), line: rgb(0x33303c), ribs: 0 };
-
 /// The shade of a roof in a green garden. The light comes from the wet leaves behind the person.
 const GARDEN_SHADE: Light = Light {
     toward: v3(-0.86, -0.30, -0.12),
     border: 0.62,
     key: v3(0.22, 0.56, 0.38),
-    ambient: v3(0.30, 0.33, 0.28),
+    ambient: v3(0.25, 0.27, 0.24),
     sky: v3(0.20, 0.42, 0.30),
     rims: [
         Some(Rim { toward: v2(-0.9, -0.5), width: 1.8, color: v3(0.40, 1.05, 0.62) }),
@@ -91,16 +85,9 @@ pub fn garden_rain(time: f32, width: usize, height: usize) -> Vec<u8> {
     let scene = canvas.resized(480, 270);
     canvas = canvas.defocused(2.2 * scale);
     weather::rain(&mut canvas, time, 300, V3::splat(0.55), 0.35, -0.05, 9);
-    let jacket = [Panel { cloth: BLOUSE, ..OPEN_JACKET[0] }, Panel { cloth: TWEED, ..people::FRONT }];
-    let person = Person {
-        neck: people::WOMAN_NECK,
-        outfit: Outfit { base: TWEED, neckline: WIDE_NECK, collar: Some(Collar { cloth: BLOUSE, ..OPEN_BLOUSE }), panels: Box::leak(Box::new(jacket)), folds: &[] },
-        ..studies::shiori()
-    };
-    let (head, chest) = held(0.60, 0.08, 0.06);
-    let acting = Acting { open: 0.80, gaze: v2(-7.0, 1.0), smile: 0.12, lead: 0.4, brows: v2(-0.25, 0.1), wind: Wind::STILL, scene: Some(&scene), ..Acting::calm(head, chest) };
-    set(&mut canvas, &Setting { person: &person, light: &GARDEN_SHADE, middle: v2(1230.0, 470.0), zoom: 1.45, air: (rgb(0x9fd0b4), 0.07) }, &acting);
-    weather::rain(&mut canvas, time, 40, V3::splat(0.8), 0.30, -0.05, 19);
+    let (head, chest) = held(0.60, 0.08, 0.07);
+    let acting = Acting { costume: Some(&costumes::TRENCH), open: 0.80, gaze: v2(-7.0, 1.0), smile: 0.12, lead: 0.4, brows: v2(-0.25, 0.1), wind: Wind::STILL, scene: Some(&scene), ..Acting::calm(head, chest) };
+    set(&mut canvas, &Setting { person: &studies::shiori(), light: &GARDEN_SHADE, middle: v2(1240.0, 400.0), zoom: 1.08, air: (rgb(0x9fd0b4), 0.07) }, &acting);
     finish(&canvas, &Grade { bloom: 0.40, bloom_from: 0.80, vignette: 0.22, grain: 0.012, ..Grade::default() }, 0)
 }
 
@@ -187,12 +174,6 @@ pub fn roof_dusk(time: f32, width: usize, height: usize) -> Vec<u8> {
         let middle = at((from.0 + to.0) * 0.5, (from.1 + to.1) * 0.5 + sag);
         canvas.ink(&smooth_curve(&[at(from.0, from.1), middle, at(to.0, to.1)]), Nib::even(3.0 * s), wire, 0.95);
     }
-    let shirt = [Panel { cloth: people::LINEN, ..OPEN_JACKET[0] }, Panel { cloth: people::WORSTED, ..people::FRONT }];
-    let person = Person {
-        neck: people::MAN_NECK,
-        outfit: Outfit { base: people::WORSTED, neckline: WIDE_NECK, collar: Some(OPEN_SHIRT), panels: Box::leak(Box::new(shirt)), folds: &[] },
-        ..studies::ren()
-    };
     let (head, chest) = held(0.62, -0.10, -0.08);
     let acting = Acting {
         open: 0.78,
@@ -201,9 +182,10 @@ pub fn roof_dusk(time: f32, width: usize, height: usize) -> Vec<u8> {
         brows: v2(0.15, 0.0),
         wind: Wind { time: time + 0.4, swing: 9.0, push: v2(20.0, -4.0), period: 2.4 },
         scene: Some(&scene),
+        costume: Some(&costumes::WINDY_SUIT),
         ..Acting::calm(head, chest)
     };
-    set(&mut canvas, &Setting { person: &person, light: &DUSK, middle: v2(1180.0, 520.0), zoom: 1.55, air: (rgb(0x9a5a8a), 0.05) }, &acting);
+    set(&mut canvas, &Setting { person: &studies::ren(), light: &DUSK, middle: v2(1200.0, 410.0), zoom: 1.08, air: (rgb(0x9a5a8a), 0.05) }, &acting);
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.85, vignette: 0.25, grain: 0.014, ..Grade::default() }, 0)
 }
 
@@ -250,10 +232,9 @@ pub fn window_night(time: f32, width: usize, height: usize) -> Vec<u8> {
     frame(&mut canvas, -10.0, -10.0, 330.0, 1100.0);
     canvas.ink(&[at(1544.0, 40.0), at(1544.0, 990.0)], Nib::even(3.0 * s), rgb(0x5a8cd8), 0.9);
     canvas.ink(&[at(320.0, 985.0), at(1930.0, 985.0)], Nib::even(3.0 * s), rgb(0x4a78c8), 0.9);
-    let person = Person { neck: people::WOMAN_NECK, ..studies::aoi() };
     let (head, chest) = held(-1.02, 0.05, 0.04);
-    let acting = Acting { open: 0.72, gaze: v2(6.0, 1.0), lead: 0.3, brows: v2(-0.35, 0.0), scene: Some(&scene), ..Acting::calm(head, chest) };
-    set(&mut canvas, &Setting { person: &person, light: &CITY_NIGHT, middle: v2(760.0, 490.0), zoom: 1.55, air: (rgb(0x24366e), 0.10) }, &acting);
+    let acting = Acting { open: 0.72, gaze: v2(6.0, 1.0), lead: 0.3, brows: v2(-0.35, 0.0), scene: Some(&scene), costume: Some(&costumes::KNITWEAR), ..Acting::calm(head, chest) };
+    set(&mut canvas, &Setting { person: &studies::aoi(), light: &CITY_NIGHT, middle: v2(780.0, 400.0), zoom: 1.10, air: (rgb(0x24366e), 0.10) }, &acting);
     finish(&canvas, &Grade { bloom: 0.60, bloom_from: 0.60, vignette: 0.40, grain: 0.018, contrast: 1.10, ..Grade::default() }, 0)
 }
 
