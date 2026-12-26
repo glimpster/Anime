@@ -1,7 +1,7 @@
 //! Hair drawn as overlapping locks. Every lock is a ribbon that ends in a point, with its own shadow, strands and shine.
 
 use crate::canvas::{Canvas, Paint};
-use crate::math::{V2, V3, hash, lerp, saturate, smoothstep, v2};
+use crate::math::{V2, V3, hash, lerp, saturate, smoothstep, v2, v3};
 use crate::pen::Pen;
 use crate::raster::{Mask, Nib, Path, curve, stroke};
 
@@ -32,6 +32,16 @@ pub struct HairTone {
     pub strand: V3,
     pub shine: V3,
     pub line: V3,
+}
+
+impl HairTone {
+    /// All tones of a hair colour. Shadows lean toward blue, as they do under an open sky.
+    pub const fn of(color: V3, shine: V3) -> HairTone {
+        const fn dark(color: V3, by: f32) -> V3 {
+            v3(color.x * by, color.y * by * 0.94, color.z * by * 1.12)
+        }
+        HairTone { root: dark(color, 0.58), tip: color, shade: dark(color, 0.24), strand: dark(color, 0.32), shine, line: dark(color, 0.07) }
+    }
 }
 
 pub struct HairLook<'a> {
@@ -114,7 +124,7 @@ impl Lock {
                 let random = |k: i32| hash(i as i32, k, seed) - 0.5;
                 let side = if count > 1 { (i as f32 + 0.5 + random(1) * 0.7) / count as f32 * 2.0 - 1.0 } else { random(1) };
                 let start = lerp(0.05, 0.38, hash(i as i32, 6, seed));
-                let end = 1.0 - 0.34 * (random(2) + 0.5) * smoothstep(0.0, 1.0, side.abs() + 0.25);
+                let end = 1.0 - 0.24 * (random(2) + 0.5) * smoothstep(0.0, 1.0, side.abs() + 0.25);
                 let curl = random(3) * self.half_width * 1.3;
                 let steps = 26;
                 let spine = (0..=steps)
@@ -240,7 +250,7 @@ impl Lock {
             let nib = Nib::new(look.line_width * unit * pen.weight * lerp(0.35, 0.95, pick(5)), 0.4, 0.5);
             let strand = pen.canvas.mask(&stroke(&line, nib)).inside(&mask);
             let light = pick(6) > 0.72;
-            pen.canvas.fill(&strand, if light { tone.shine } else { tone.strand }, if light { 0.35 } else { 0.8 });
+            pen.canvas.fill(&strand, if light { tone.shine } else { tone.strand }, if light { 0.22 } else { 0.7 });
         }
 
         let count = (pixels / (3.4 * unit)).ceil() as i32;

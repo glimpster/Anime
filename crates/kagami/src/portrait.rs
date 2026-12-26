@@ -14,11 +14,11 @@ use genga::post::{Grade, finish};
 const SUNSET: Light = Light {
     toward: v3(-0.80, -0.22, 0.42),
     border: 0.16,
-    key: v3(0.98, 0.76, 0.66),
+    key: v3(1.02, 0.74, 0.68),
     ambient: v3(0.66, 0.52, 0.80),
     sky: v3(1.25, 0.72, 0.86),
     rims: [
-        Some(Rim { toward: v2(-1.0, -0.35), width: 2.6, color: v3(2.4, 1.15, 0.50) }),
+        Some(Rim { toward: v2(-1.0, -0.35), width: 2.6, color: v3(2.1, 0.85, 0.34) }),
         Some(Rim { toward: v2(0.8, -0.7), width: 2.2, color: v3(0.62, 0.52, 0.95) }),
     ],
 };
@@ -41,7 +41,7 @@ pub fn lena_evening(time: f32, width: usize, height: usize) -> Vec<u8> {
     let mut plate = backdrop::evening(width, height);
     city::river(&mut plate, backdrop::water_line(backdrop::EVENING_VIEW, height), V3::splat(1.0), time);
     let mut scene = plate.resized(480, 270);
-    scene.adjust(|_, _, p| [p[0] * 0.30, p[1] * 0.30, p[2] * 0.34, 1.0]);
+    scene.adjust(|_, _, p| [p[0] * 0.18, p[1] * 0.18, p[2] * 0.22, 1.0]);
     let mut canvas = plate.defocused(3.0 * scale);
     let place = Affine::scale(1.62 * scale, 1.62 * scale).then(Affine::translate(1090.0 * scale, 560.0 * scale));
     let acting = Acting {
@@ -51,7 +51,8 @@ pub fn lena_evening(time: f32, width: usize, height: usize) -> Vec<u8> {
         gaze: v2(-4.0, -1.0),
         mouth: 0.0,
         smile: 0.35,
-        wind: Wind { time: time + 0.4, swing: 16.0, push: v2(64.0, -14.0), period: 2.4 },
+        brows: v2(0.0, 0.3),
+        wind: Wind { time: time + 0.4, swing: 24.0, push: v2(40.0, -12.0), period: 2.4 },
         scene: Some(&scene),
     };
     figure::draw(&mut Pen::new(&mut canvas, place, 0), &people::lena(), &acting, &SUNSET);
@@ -74,6 +75,7 @@ pub fn reiji_night(time: f32, width: usize, height: usize) -> Vec<u8> {
         gaze: v2(-5.0, -2.0),
         mouth: 0.0,
         smile: 0.0,
+        brows: v2(0.25, 0.0),
         wind: Wind::STILL,
         scene: Some(&scene),
     };

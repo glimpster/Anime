@@ -22,6 +22,28 @@ pub struct EyeTone {
     pub crease: V3,
 }
 
+impl EyeTone {
+    /// An eye with an iris that runs from dark at the top to bright at the bottom.
+    pub const fn of(iris: [V3; 3], lash: V3, lash_soft: V3) -> EyeTone {
+        let [iris_top, iris, iris_low] = iris;
+        let dark = v3(iris_top.x * 0.55, iris_top.y * 0.55, iris_top.z * 0.55);
+        EyeTone {
+            ball: v3(0.95, 0.90, 0.90),
+            ball_shade: v3(0.38, 0.33, 0.48),
+            iris_top,
+            iris,
+            iris_low,
+            ring: dark,
+            pupil: v3(dark.x * 0.35, dark.y * 0.35, dark.z * 0.45),
+            glint: V3::splat(1.0),
+            glow: v3(iris_low.x * 1.35 + 0.06, iris_low.y * 1.35 + 0.06, iris_low.z * 1.35 + 0.06),
+            lash,
+            lash_soft,
+            crease: lash_soft,
+        }
+    }
+}
+
 /// The curves of one eye. Each lid has an open and a closed form with the same number of points.
 #[derive(Clone, Copy, Debug)]
 pub struct EyeShape {

@@ -19,6 +19,7 @@ pub struct Person {
     /// Middle of the right eye. The left one mirrors it. The shape is drawn around the middle, outer corner to the right.
     pub eye_at: V2,
     pub eye: EyeShape,
+    pub eye_size: f32,
     pub eye_tone: EyeTone,
     /// From the nose outward, measured from the middle of the eye.
     pub brow: &'static str,
@@ -34,8 +35,19 @@ pub struct Person {
     pub sheer: f32,
     /// Lower edge of the scalp as "angle,height" from the front to the back.
     pub hairline: &'static [(f32, f32)],
+    pub glasses: Option<Glasses>,
     pub chest: Plan,
     pub outfit: Outfit,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Glasses {
+    /// Half the size of a lens.
+    pub size: V2,
+    /// 2 is round, higher values are more square.
+    pub square: f32,
+    pub thickness: f32,
+    pub color: V3,
 }
 
 /// Clothes. All shapes are drawn on the front chart of the chest.
@@ -109,6 +121,25 @@ pub struct SkinTone {
     pub lip: V3,
 }
 
+impl SkinTone {
+    /// All tones of a skin colour with the colour of its shadows.
+    pub const fn of(lit: V3, shade: V3, line: V3) -> SkinTone {
+        const fn mix(a: V3, b: V3, t: f32) -> V3 {
+            v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)
+        }
+        SkinTone {
+            lit,
+            turned: mix(lit, shade, 0.38),
+            shade,
+            deep: v3(shade.x * 0.58, shade.y * 0.52, shade.z * 0.80),
+            edge: v3(lit.x * 0.92, lit.y * 0.48, lit.z * 0.42),
+            line,
+            blush: v3(lit.x * 0.92, lit.y * 0.26, lit.z * 0.28),
+            lip: v3(lit.x * 0.68, lit.y * 0.22, lit.z * 0.26),
+        }
+    }
+}
+
 /// What the person does at one moment.
 #[derive(Clone, Copy)]
 pub struct Acting<'a> {
@@ -121,6 +152,8 @@ pub struct Acting<'a> {
     pub mouth: f32,
     /// -1 is a frown, 1 a smile.
     pub smile: f32,
+    /// How far the brows are drawn together and how far they are raised, -1..1.
+    pub brows: V2,
     pub wind: Wind,
     pub scene: Option<&'a Canvas>,
 }
@@ -255,7 +288,7 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
 
     // The volume of the hairstyle closes the gaps between the locks.
     let mut volume = Relief::new(pen.canvas.width, pen.canvas.height, pen.place);
-    volume.add(HEAD, &Shell { head: &head, gaps: [46.0, 24.0] }, &stance);
+    volume.add(HEAD, &Shell { head: &head, gaps: [40.0, 22.0] }, &stance);
     let covered = |lower: f32| {
         volume.mask(|spot| (head.level(spot.height) < keys(person.hairline, spot.around.to_degrees().abs()) + lower) as u8 as f32)
     };
@@ -327,6 +360,12 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         pen.canvas.over(&eye, 1.0);
         eye.keep(&front.alpha());
         front_eyes.push(eye);
+    }
+    if let Some(glasses) = &person.glasses {
+        let cel = on_new_cel(pen, |pen| draw_glasses(pen, glasses, person.eye_at, &head, &stance));
+        let shadow = cel.cast((fall * 0.7 + v2(0.0, 3.0)) * unit).inside(&skin);
+        pen.canvas.multiply(&shadow, darker, 0.7);
+        pen.canvas.over(&cel, 1.0);
     }
     pen.canvas.over(&front, 1.0);
     for eye in front_eyes {
@@ -518,6 +557,7 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
         let across = across * across.length().max(0.1).powf(-0.4);
         let down = (chart(at + v2(0.0, 24.0)) - chart(at - v2(0.0, 24.0))) * (1.0 / 48.0);
         let local = |p: V2| {
+            let p = p * person.eye_size;
             let round = chart(v2(at.x + p.x * side, at.y + p.y));
             round.lerp(middle + across * (p.x * side) + down * p.y, 0.75)
         };
@@ -527,6 +567,9 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
             pen.canvas.fill(&blush, tone.blush, 0.22);
             let glance = Glance { open: acting.open, gaze: v2(acting.gaze.x * side, acting.gaze.y), scene: acting.scene, side };
             eye::draw(&mut pen, &person.eye, &person.eye_tone, glance);
+            let Acting { brows, .. } = acting;
+            let moved = |p: V2| local(p + v2(-6.0 * brows.x, 13.0 * brows.x) * smoothstep(20.0, -50.0, p.x) - v2(0.0, 10.0 * brows.y));
+            let mut pen = pen.with_bend(&moved);
             brow(&mut pen, person.brow, person.brow_width, person.brow_color, 31);
         });
         // The ridge of the nose hides what lies behind it.
@@ -536,10 +579,48 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
     eyes
 }
 
+fn draw_glasses(pen: &mut Pen, glasses: &Glasses, eye_at: V2, head: &Sculpt, stance: &Stance) {
+    let unit = pen.unit();
+    let front = head.face(v2(18.0, eye_at.y)).z + 16.0;
+    // The frame curves around the face.
+    let place = |p: V2| pen.place.apply(stance.see(v3(p.x, p.y, front - p.x * p.x * 0.0018)));
+    let on_rim = |side: f32, angle: f32| {
+        let (s, c) = angle.sin_cos();
+        let round = |value: f32| value.signum() * value.abs().powf(2.0 / glasses.square);
+        eye_at * v2(side, 1.0) + v2(round(c) * glasses.size.x * side, round(s) * glasses.size.y + 7.0)
+    };
+    let nib = Nib::even(glasses.thickness * unit);
+    for side in [-1.0, 1.0] {
+        let rim: Vec<V2> = (0..=72).map(|k| place(on_rim(side, k as f32 / 72.0 * std::f32::consts::TAU))).collect();
+        let lens = pen.canvas.mask(&Path::polygon(rim.clone()));
+        pen.canvas.fill(&lens, V3::splat(1.0), 0.05);
+        for (from, wide) in [(-0.35, 0.34), (0.16, 0.10)] {
+            let slope = |x: f32, y: f32| place(v2(eye_at.x * side + (x + y * -0.45) * glasses.size.x, eye_at.y + 7.0 + y * glasses.size.y));
+            let band = Path::polygon(vec![slope(from, -1.2), slope(from + wide, -1.2), slope(from + wide, 1.2), slope(from, 1.2)]);
+            let band = pen.canvas.mask(&band).inside(&lens);
+            pen.canvas.fill(&band, V3::splat(1.0), 0.13);
+        }
+        pen.canvas.ink(&rim, nib, glasses.color, 1.0);
+        let hinge = on_rim(side, -0.35);
+        if stance.rotate(v3(side, 0.0, 0.0)).z > 0.02 {
+            let start = v3(hinge.x, hinge.y, front - hinge.x * hinge.x * 0.0018);
+            let (end, _) = head.around(side * 1.72, -14.0, 5.0);
+            let arm = [start, start.lerp(end, 0.12) + v3(side * 6.0, 0.0, 0.0), end].map(|p| pen.place.apply(stance.see(p)));
+            pen.canvas.ink(&arm, nib, glasses.color, 1.0);
+        }
+        let gleam: Vec<V2> = (0..=12).map(|k| place(on_rim(side, -2.3 + 0.9 * k as f32 / 12.0))).collect();
+        pen.canvas.ink(&gleam, Nib::tapered(glasses.thickness * 0.4 * unit), V3::splat(0.9), 0.8);
+    }
+    let (left, right) = (on_rim(-1.0, std::f32::consts::PI * 1.08), on_rim(1.0, std::f32::consts::PI * 1.08));
+    let bridge = crate::raster::smooth_curve(&[left, left.lerp(right, 0.5) - v2(0.0, 5.0), right]);
+    let bridge: Vec<V2> = bridge.into_iter().map(place).collect();
+    pen.canvas.ink(&bridge, nib, glasses.color, 1.0);
+}
+
 fn draw_mouth(pen: &mut Pen, person: &Person, acting: &Acting) {
     let tone = &person.skin;
     let Mouth { y, half_width: w, lips } = person.mouth;
-    let up = acting.smile * 6.0;
+    let up = acting.smile * 8.0;
     let low = acting.mouth * 24.0;
     let corner = y - up;
     if acting.mouth > 0.02 {

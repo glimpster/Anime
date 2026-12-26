@@ -29,13 +29,15 @@ pub struct Tuft {
     pub loose: f32,
     /// How far the locks swing to the sides on their way down, in drawing units.
     pub wave: f32,
+    /// How much the wind takes the locks. Hair that lies on the head hardly moves.
+    pub airy: f32,
     /// How long the locks keep their width, see [`Lock::full`].
     pub full: f32,
 }
 
 impl Tuft {
     pub const fn new(from: &'static str, to: &'static str, count: usize, half_width: f32) -> Tuft {
-        Tuft { from, to, count, half_width, split: 3, spread: 1.35, root: 0.45, layer: 0.0, mirrored: false, loose: 0.5, wave: 0.0, full: 1.45 }
+        Tuft { from, to, count, half_width, split: 3, spread: 1.35, root: 0.45, layer: 0.0, mirrored: false, loose: 0.5, wave: 0.0, airy: 1.0, full: 1.45 }
     }
     pub const fn both(self) -> Tuft {
         Tuft { mirrored: true, ..self }
@@ -51,6 +53,9 @@ impl Tuft {
     }
     pub const fn wavy(self, wave: f32) -> Tuft {
         Tuft { wave, ..self }
+    }
+    pub const fn airy(self, airy: f32) -> Tuft {
+        Tuft { airy, ..self }
     }
     pub const fn full(self, full: f32) -> Tuft {
         Tuft { full, ..self }
@@ -108,13 +113,14 @@ pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward
     let mut strands = Vec::new();
     for (number, tuft) in style.iter().enumerate() {
         let (from, to) = (guide(tuft.from), guide(tuft.to));
+        let wind = Wind { swing: wind.swing * tuft.airy, push: wind.push * tuft.airy, ..*wind };
         let sides: &[f32] = if tuft.mirrored { &[1.0, -1.0] } else { &[1.0] };
         for side in sides {
             for i in 0..tuft.count {
                 let seed = number as i32 * 131 + i as i32 * 7 + if *side < 0.0 { 5003 } else { 0 };
                 let random = |k: i32| (hash(seed, k, 17) - 0.5) * tuft.loose;
                 let share = if tuft.count > 1 { saturate((i as f32 + random(1) * 0.7) / (tuft.count - 1) as f32) } else { 0.5 };
-                let end = 1.0 - (random(2) + 0.5 * tuft.loose) * 0.30;
+                let end = 1.0 - (random(2) + 0.5 * tuft.loose) * 0.22;
                 let bow = random(3) * 16.0;
                 let mut spine = Vec::with_capacity(STEPS + 1);
                 let mut outward = Vec::with_capacity(STEPS + 1);
@@ -151,7 +157,7 @@ pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward
                 let mut lock = Lock::along(tuft.half_width * wide * (1.0 + random(6) * 0.5), tuft.root, 0.42, flat_spine);
                 lock.gloss = gloss;
                 lock.full = tuft.full;
-                let lock = lock.lifted(saturate(tuft.half_width / 20.0)).blown(wind, seed);
+                let lock = lock.lifted(saturate(tuft.half_width / 20.0)).blown(&wind, seed);
                 strands.push(Strand {
                     lock,
                     split: tuft.split,

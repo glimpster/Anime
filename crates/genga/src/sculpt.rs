@@ -16,6 +16,8 @@ pub struct Plan {
     pub back: &'static str,
     /// Depth at which each level is widest.
     pub middle: &'static str,
+    /// Roundness of the front half: 2 is an ellipse, higher values are boxier, lower ones more pointed.
+    pub square: &'static str,
     /// Lowers the front and raises the back, like the collar of a shirt. 0 is level.
     pub slant: f32,
     pub nose: Option<Nose>,
@@ -30,6 +32,8 @@ pub struct Nose {
     pub tip: f32,
     pub base: f32,
     pub length: f32,
+    /// Course of the ridge: 1 is straight, higher values sweep up toward the tip.
+    pub sweep: f32,
     /// Half the width at the root and at the tip.
     pub width: [f32; 2],
     /// How far the wings stand out.
@@ -88,6 +92,7 @@ pub struct Sculpt {
     front: Course,
     back: Course,
     middle: Course,
+    square: Course,
     slant: f32,
     nose: Option<Nose>,
     hills: &'static [Hill],
@@ -105,6 +110,7 @@ impl Sculpt {
             front: course(plan.front),
             back: course(plan.back),
             middle: course(plan.middle),
+            square: course(plan.square),
             slant: plan.slant,
             nose: plan.nose,
             hills: plan.hills,
@@ -141,7 +147,8 @@ impl Sculpt {
         let share = self.share(p.y);
         let (width, depth) = (self.width.at(share).max(1e-3), (self.front.at(share) - self.middle.at(share)).max(1e-3));
         let across = (p.x / width).clamp(-1.0, 1.0);
-        let forward = (1.0 - across.abs().powf(FRONT)).max(0.0).powf(1.0 / FRONT);
+        let power = self.square.at(share);
+        let forward = (1.0 - across.abs().powf(power)).max(0.0).powf(1.0 / power);
         (across * width).atan2(forward * depth)
     }
 
@@ -180,7 +187,7 @@ impl Sculpt {
     fn smooth_surface(&self, around: f32, share: f32) -> V3 {
         let (s, c) = around.sin_cos();
         let middle = self.middle.at(share);
-        let (depth, power) = if c > 0.0 { (self.front.at(share) - middle, FRONT) } else { (middle - self.back.at(share), BACK) };
+        let (depth, power) = if c > 0.0 { (self.front.at(share) - middle, self.square.at(share)) } else { (middle - self.back.at(share), BACK) };
         let width = self.width.at(share).max(1e-3);
         let reach = ((s.abs() / width).powf(power) + (c.abs() / depth.max(1e-3)).powf(power)).powf(-1.0 / power);
         v3(s * reach, self.level(share), middle + c * reach)
@@ -189,7 +196,7 @@ impl Sculpt {
     fn nose_at(&self, p: V2) -> f32 {
         let Some(nose) = &self.nose else { return 0.0 };
         let down = saturate((p.y - nose.root) / (nose.tip - nose.root));
-        let ridge = if p.y < nose.tip { down.powf(1.35) } else { 1.0 - smoothstep(nose.tip, nose.base, p.y) };
+        let ridge = if p.y < nose.tip { down.powf(nose.sweep) } else { 1.0 - smoothstep(nose.tip, nose.base, p.y) };
         let width = lerp(nose.width[0], nose.width[1], down);
         let body = nose.length * ridge * (-(p.x.abs() / width).powf(2.0)).exp();
         let wing = nose.width[1] * 1.05;
@@ -232,8 +239,7 @@ impl Form for Open<'_> {
     }
 }
 
-/// Roundness of the horizontal sections: 2 is an ellipse, higher is boxier.
-const FRONT: f32 = 2.25;
+/// Roundness of the back half of the horizontal sections.
 const BACK: f32 = 2.05;
 
 impl Form for Sculpt {

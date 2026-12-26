@@ -52,7 +52,7 @@ fn turnaround(canvas: &mut Canvas, person: &Person) {
         let place = Affine::scale(0.80, 0.80).then(Affine::translate(240.0 + 480.0 * (i % 4) as f32, 250.0 + 540.0 * (i / 4) as f32));
         let head = Stance { turn, nod, tilt: 0.0, pivot: NAPE };
         let chest = Stance { turn: turn * 0.6, nod: 0.0, tilt: 0.0, pivot: SPINE };
-        let acting = Acting { head, chest, open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.0, wind: Wind::STILL, scene: None };
+        let acting = Acting { head, chest, open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.0, brows: v2(0.0, 0.0), wind: Wind::STILL, scene: None };
         let pen = Pen::new(canvas, place, 0);
         let cel = on_new_cel(&pen, |pen| figure::draw(pen, person, &acting, &Light::STUDIO));
         canvas.over(&cel, 1.0);
@@ -65,7 +65,7 @@ fn portrait(canvas: &mut Canvas, person: &Person, view: [f32; 3]) {
     let place = Affine::translate(0.0, -20.0).then(Affine::scale(scale, scale)).then(Affine::translate(960.0, 540.0));
     let head = Stance { turn: turn.to_radians(), nod: nod.to_radians(), tilt: -0.05, pivot: NAPE };
     let chest = Stance { turn: turn.to_radians() * 0.4 - 0.15, nod: 0.0, tilt: 0.0, pivot: SPINE };
-    let acting = Acting { head, chest, open: 0.9, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.2, wind: Wind::STILL, scene: None };
+    let acting = Acting { head, chest, open: 0.9, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.2, brows: v2(0.0, 0.0), wind: Wind::STILL, scene: None };
     figure::draw(&mut Pen::new(canvas, place, 0), person, &acting, &Light::STUDIO);
 }
 
