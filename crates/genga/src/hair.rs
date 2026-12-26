@@ -16,6 +16,8 @@ pub struct Lock {
     belly: f32,
     /// Shadow that this lock throws on what lies below, 0..1.
     pub lift: f32,
+    /// How strongly the lock shines along its length, 0..1. If empty, the place in the drawing decides.
+    pub gloss: Vec<f32>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -57,7 +59,7 @@ pub struct Wind {
 impl Wind {
     pub const STILL: Wind = Wind { time: 0.0, swing: 0.0, push: v2(0.0, 0.0), period: 1.0 };
 
-    fn moved(&self, p: V2, share: f32, length: f32, phase: f32) -> V2 {
+    pub fn moved(&self, p: V2, share: f32, length: f32, phase: f32) -> V2 {
         let reach = share.powf(1.6) * (length / 260.0).min(1.6);
         let angle = std::f32::consts::TAU * (self.time / self.period - share * 0.55) + phase + p.y * 0.004;
         let gust = angle.sin() + 0.45 * (angle * 1.73 + 1.1).sin();
@@ -68,11 +70,11 @@ impl Wind {
 
 impl Lock {
     pub fn new(half_width: f32, root: f32, belly: f32, spine: &str) -> Lock {
-        Lock { spine: curve(spine), half_width, root, belly, lift: 1.0 }
+        Lock { spine: curve(spine), half_width, root, belly, lift: 1.0, gloss: Vec::new() }
     }
 
     pub fn along(half_width: f32, root: f32, belly: f32, spine: Vec<V2>) -> Lock {
-        Lock { spine, half_width, root, belly, lift: 1.0 }
+        Lock { spine, half_width, root, belly, lift: 1.0, gloss: Vec::new() }
     }
 
     pub fn lifted(mut self, lift: f32) -> Lock {
@@ -120,7 +122,7 @@ impl Lock {
                     })
                     .collect();
                 let width = self.half_width / count as f32 * (1.35 + 0.7 * random(4));
-                Lock { spine, half_width: width, root: self.root, belly: self.belly, lift: self.lift * 0.8 }
+                Lock { spine, half_width: width, root: self.root, belly: self.belly, lift: self.lift * 0.8, gloss: self.gloss.clone() }
             })
             .collect()
     }
@@ -152,6 +154,15 @@ impl Lock {
     pub fn at(&self, t: f32, side: f32) -> V2 {
         let (place, normal) = self.frame(t);
         place + normal * (side * self.half_at(t))
+    }
+
+    fn shine(&self, look: &HairLook, t: f32, side: f32) -> f32 {
+        if self.gloss.is_empty() {
+            return (look.shine)(self.at(t, side));
+        }
+        let place = saturate(t) * (self.gloss.len() - 1) as f32;
+        let i = place as usize;
+        lerp(self.gloss[i], self.gloss[(i + 1).min(self.gloss.len() - 1)], place - i as f32)
     }
 
     fn line(&self, from: f32, to: f32, side: impl Fn(f32) -> f32) -> Vec<V2> {
@@ -228,7 +239,7 @@ impl Lock {
             let side = (i as f32 + 0.5 + (pick(1) - 0.5)) / count as f32 * 2.0 - 1.0;
             let limit = lerp(0.2, 1.1, pick(2));
             let bright: Vec<f32> =
-                (0..=48).map(|k| k as f32 / 48.0).filter(|t| (look.shine)(self.at(*t, side)) > limit).collect();
+                (0..=48).map(|k| k as f32 / 48.0).filter(|t| self.shine(look, *t, side) > limit).collect();
             let (Some(from), Some(to)) = (bright.first(), bright.last()) else { continue };
             if to - from < 0.04 {
                 continue;

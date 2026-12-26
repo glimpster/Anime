@@ -1,9 +1,9 @@
 //! Drawing habits that all characters share.
 
-use genga::hair::{Lock, Wind};
-use genga::math::{V3, hash, lerp, smoothstep, v2};
-use genga::pen::Pen;
-use genga::raster::{Mask, Nib, Path, curve, stroke};
+use crate::hair::{Lock, Wind};
+use crate::math::{V3, hash, lerp, smoothstep, v2};
+use crate::pen::Pen;
+use crate::raster::{Mask, Nib, Path, curve, stroke};
 
 /// Cuts a shadow out of a painted area. Its border glows in a saturated tone, as thin skin does.
 pub fn shade(pen: &mut Pen, specification: &str, color: V3, edge: V3, area: &Mask) -> Mask {
@@ -58,7 +58,7 @@ pub fn hatch(pen: &mut Pen, specification: &str, hatching: Hatching, clip: &Mask
             let bow = across * (size * 0.05);
             let line = [start, start + along * (size * 0.5) + bow, start + along * size];
             let nib = Nib::new(hatching.width * unit * lerp(0.6, 1.2, random(4)), 0.3, 0.7);
-            let mask = pen.canvas.mask(&stroke(&genga::raster::smooth_curve(&line), nib)).inside(&area);
+            let mask = pen.canvas.mask(&stroke(&crate::raster::smooth_curve(&line), nib)).inside(&area);
             pen.canvas.fill(&mask, hatching.color, hatching.opacity);
             place += size * lerp(0.75, 1.15, random(5));
             index += 1;

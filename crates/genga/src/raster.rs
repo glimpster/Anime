@@ -1,4 +1,5 @@
 use crate::math::{Affine, V2, lerp, noise2, saturate, v2};
+use std::collections::HashMap;
 
 const CURVE_STEPS: usize = 14;
 const LINES_PER_PIXEL: i32 = 8;
@@ -295,6 +296,50 @@ impl Mask {
         Mask { x, y, width, height, coverage: out }
     }
 
+    /// The border of the mask as smooth closed lines in pixels.
+    pub fn outlines(&self) -> Vec<Vec<V2>> {
+        let mut next: HashMap<(i32, i32), (V2, (i32, i32))> = HashMap::new();
+        for y in self.y - 1..self.y + self.height as i32 {
+            for x in self.x - 1..self.x + self.width as i32 {
+                let corners = [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)];
+                let value = corners.map(|(x, y)| self.at(x, y) - 0.5);
+                if value.iter().all(|v| *v < 0.0) || value.iter().all(|v| *v >= 0.0) {
+                    continue;
+                }
+                // Every crossed side of the cell gets a key that the neighbour cell shares.
+                let keys = [(2 * x + 1, 2 * y), (2 * x + 2, 2 * y + 1), (2 * x + 1, 2 * y + 2), (2 * x, 2 * y + 1)];
+                let crossing = |side: usize| {
+                    let (a, b) = (side, (side + 1) % 4);
+                    let t = value[a] / (value[a] - value[b]);
+                    let put = |(x, y): (i32, i32)| v2(x as f32 + 0.5, y as f32 + 0.5);
+                    put(corners[a]).lerp(put(corners[b]), t)
+                };
+                for side in 0..4 {
+                    // The line enters where the mask begins and leaves at the next side where it ends.
+                    if value[side] < 0.0 && value[(side + 1) % 4] >= 0.0 {
+                        let leaving = (1..4).map(|k| (side + k) % 4).find(|s| value[*s] >= 0.0 && value[(*s + 1) % 4] < 0.0);
+                        if let Some(leaving) = leaving {
+                            next.insert(keys[side], (crossing(side), keys[leaving]));
+                        }
+                    }
+                }
+            }
+        }
+        let mut lines = Vec::new();
+        while let Some(start) = next.keys().min().copied() {
+            let mut line = Vec::new();
+            let mut key = start;
+            while let Some((point, following)) = next.remove(&key) {
+                line.push(point);
+                key = following;
+            }
+            if line.len() > 12 {
+                lines.push(rounded(&line));
+            }
+        }
+        lines
+    }
+
     /// The same mask moved by a distance in pixels. The result may reach beyond the picture.
     pub fn shifted(&self, by: V2) -> Mask {
         let (whole_x, whole_y) = (by.x.floor(), by.y.floor());
@@ -329,6 +374,16 @@ impl Mask {
         rows.coverage = turned(&columns, height, width);
         rows
     }
+}
+
+/// Removes the small steps that the pixel grid leaves in a closed line, and most of its points.
+fn rounded(line: &[V2]) -> Vec<V2> {
+    const REACH: i32 = 6;
+    let count = line.len() as i32;
+    let weight = |k: i32| (-(k * k) as f32 / 12.0).exp();
+    let total: f32 = (-REACH..=REACH).map(weight).sum();
+    let smooth = |i: i32| (-REACH..=REACH).fold(v2(0.0, 0.0), |sum, k| sum + line[(i + k).rem_euclid(count) as usize] * (weight(k) / total));
+    (0..count).step_by(3).map(smooth).collect()
 }
 
 fn turned(values: &[f32], width: usize, height: usize) -> Vec<f32> {
@@ -439,6 +494,14 @@ pub fn rasterize(path: &Path, width: usize, height: usize) -> Mask {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_outline_of_a_disc_is_one_round_line() {
+        let disc = rasterize(&Path::ellipse(v2(50.0, 40.0), 20.0, 20.0), 100, 100);
+        let lines = disc.outlines();
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].iter().all(|p| ((*p - v2(50.0, 40.0)).length() - 20.0).abs() < 0.6));
+    }
 
     #[test]
     fn a_rectangle_covers_exactly_its_area() {

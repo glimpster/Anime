@@ -1,7 +1,7 @@
 //! Mira Falkenberg, public prosecutor, seen from her left front. Units: the origin lies between the eyes, the chin at y = 266.
 
-use super::brush::{Guide, brow, grown, ink_all, shade, soft, stitches, strays};
-use super::eye::{self, EyeShape, EyeTone};
+use genga::brush::{Guide, brow, grown, ink_all, shade, soft, stitches, strays};
+use genga::eye::{self, EyeShape, EyeTone, Glance};
 use genga::canvas::Canvas;
 use genga::hair::{HairLook, HairTone, Lock, Wind, draw_locks, on_new_cel};
 use genga::math::{Affine, V2, V3, rgb, smoothstep, v2};
@@ -178,8 +178,8 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     draw_nose(&mut pen.moved(Affine::translate(1.0, -11.0)), colors, &skin);
     draw_mouth(&mut pen.moved(Affine::translate(0.0, -17.0)), colors, pose.mouth);
 
-    eye::draw(pen, &FAR_EYE, &colors.eye, pose.open, v2(pose.gaze.x * 0.75, pose.gaze.y), pose.scene);
-    eye::draw(pen, &NEAR_EYE, &colors.eye, pose.open, pose.gaze, pose.scene);
+    eye::draw(pen, &FAR_EYE, &colors.eye, Glance { open: pose.open, gaze: v2(pose.gaze.x * 0.75, pose.gaze.y), scene: pose.scene, side: 1.0 });
+    eye::draw(pen, &NEAR_EYE, &colors.eye, Glance { open: pose.open, gaze: pose.gaze, scene: pose.scene, side: 1.0 });
 
     let brow_color = rgb(0x8d5c44);
     brow(pen, "32,-38 46,-49 66,-57 90,-62 114,-57 140,-42", 7.5, brow_color, 31);

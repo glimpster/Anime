@@ -1,10 +1,16 @@
+pub mod brush;
 pub mod canvas;
 pub mod encode;
+pub mod eye;
+pub mod figure;
+pub mod form;
+pub mod groom;
 pub mod hair;
 pub mod math;
 pub mod pen;
 pub mod post;
 pub mod raster;
+pub mod sculpt;
 pub mod sky;
 pub mod solid;
 pub mod sound;

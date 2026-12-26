@@ -1,0 +1,176 @@
+//! Hairstyles in space. Guide locks run over the skull; the engine fills the space between them and draws every lock
+//! with ink and flat colour from wherever the viewer stands.
+
+use crate::form::{Stance, flat};
+use crate::hair::{HairLook, HairTone, Lock, Wind, draw_locks};
+use crate::math::{V2, V3, hash, lerp, saturate, smoothstep, v2, v3};
+use crate::pen::Pen;
+use crate::raster::smooth_curve;
+use crate::sculpt::Sculpt;
+
+/// Locks between two guides. A guide lists places as "angle,height,gap": the angle around the head in degrees (0 in
+/// front, 90 at the viewer's right, 180 at the back), the height, and the distance from the skull.
+#[derive(Clone, Copy, Debug)]
+pub struct Tuft {
+    pub from: &'static str,
+    pub to: &'static str,
+    pub count: usize,
+    pub half_width: f32,
+    /// Number of thinner locks on top of each lock and how far their tips spread.
+    pub split: usize,
+    pub spread: f32,
+    /// Width at the root compared with the widest place.
+    pub root: f32,
+    /// Higher layers lie on top of lower ones.
+    pub layer: f32,
+    /// Also grows on the other side of the head.
+    pub mirrored: bool,
+    /// How unequal the locks are, 0..1.
+    pub loose: f32,
+}
+
+impl Tuft {
+    pub const fn new(from: &'static str, to: &'static str, count: usize, half_width: f32) -> Tuft {
+        Tuft { from, to, count, half_width, split: 3, spread: 1.35, root: 0.45, layer: 0.0, mirrored: false, loose: 0.5 }
+    }
+    pub const fn both(self) -> Tuft {
+        Tuft { mirrored: true, ..self }
+    }
+    pub const fn on(self, layer: f32) -> Tuft {
+        Tuft { layer, ..self }
+    }
+    pub const fn cut(self, split: usize, spread: f32) -> Tuft {
+        Tuft { split, spread, ..self }
+    }
+    pub const fn rooted(self, root: f32) -> Tuft {
+        Tuft { root, ..self }
+    }
+    pub const fn loose(self, loose: f32) -> Tuft {
+        Tuft { loose, ..self }
+    }
+}
+
+/// One lock as the viewer sees it.
+struct Strand {
+    lock: Lock,
+    split: usize,
+    spread: f32,
+    /// Order of painting: far first.
+    order: f32,
+    /// How much its middle faces the viewer, -1..1.
+    facing: f32,
+    light: f32,
+    seed: i32,
+}
+
+pub struct Groomed {
+    strands: Vec<Strand>,
+}
+
+const STEPS: usize = 28;
+
+fn guide(specification: &str) -> Vec<V3> {
+    let knots: Vec<[f32; 3]> = specification
+        .split_whitespace()
+        .map(|word| {
+            let values: Vec<f32> = word.split(',').filter_map(|number| number.parse().ok()).collect();
+            values.try_into().unwrap_or_else(|_| panic!("'{word}' is not a place on the head"))
+        })
+        .collect();
+    let line = |part: &dyn Fn(&[f32; 3]) -> V2| smooth_curve(&knots.iter().map(part).collect::<Vec<V2>>());
+    let places = line(&|k| v2(k[0], k[1]));
+    let gaps = line(&|k| v2(k[2], 0.0));
+    let last = (places.len() - 1) as f32;
+    (0..=STEPS)
+        .map(|i| {
+            let place = i as f32 / STEPS as f32 * last;
+            let k = (place as usize).min(places.len() - 2);
+            let share = place - k as f32;
+            let (p, gap) = (places[k].lerp(places[k + 1], share), gaps[k].lerp(gaps[k + 1], share));
+            v3(p.x, p.y, gap.x)
+        })
+        .collect()
+}
+
+/// Lets the hair grow on a head that is held in `stance`. `toward` points to the light.
+pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward: V3) -> Groomed {
+    let half = (toward.normalized() + v3(0.0, 0.0, 1.0)).normalized();
+    let mut strands = Vec::new();
+    for (number, tuft) in style.iter().enumerate() {
+        let (from, to) = (guide(tuft.from), guide(tuft.to));
+        let sides: &[f32] = if tuft.mirrored { &[1.0, -1.0] } else { &[1.0] };
+        for side in sides {
+            for i in 0..tuft.count {
+                let seed = number as i32 * 131 + i as i32 * 7 + if *side < 0.0 { 5003 } else { 0 };
+                let random = |k: i32| (hash(seed, k, 17) - 0.5) * tuft.loose;
+                let share = if tuft.count > 1 { saturate((i as f32 + random(1) * 1.2) / (tuft.count - 1) as f32) } else { 0.5 };
+                let end = 1.0 - (random(2) + 0.5 * tuft.loose) * 0.22;
+                let bow = random(3) * 16.0;
+                let mut spine = Vec::with_capacity(STEPS + 1);
+                let mut outward = Vec::with_capacity(STEPS + 1);
+                for k in 0..=STEPS {
+                    let t = k as f32 / STEPS as f32 * end;
+                    let place = t * STEPS as f32;
+                    let row = (place as usize).min(STEPS - 1);
+                    let on = |line: &[V3]| line[row].lerp(line[row + 1], place - row as f32);
+                    let p = on(&from).lerp(on(&to), share);
+                    let angle = (p.x + bow * t * t) * side;
+                    let (point, out) = head.around(angle.to_radians(), p.y, p.z + random(4) * 14.0 * smoothstep(0.0, 0.5, t));
+                    spine.push(stance.apply(point));
+                    outward.push(stance.rotate(out));
+                }
+                let mut gloss = Vec::with_capacity(STEPS + 1);
+                for k in 0..=STEPS {
+                    let along = (spine[(k + 1).min(STEPS)] - spine[k.saturating_sub(1)]).normalized();
+                    // Hair shines where the light meets it squarely. A little scatter breaks the ring into teeth.
+                    let off = along.dot(half) + 0.10 * outward[k].dot(half) + random(5) * 0.16;
+                    gloss.push((1.0 - (off / 0.24).powi(2)).max(0.0) * smoothstep(0.15, 0.6, outward[k].dot(half)));
+                }
+                let middle = STEPS * 3 / 5;
+                let mean = |values: &[V3], pick: &dyn Fn(&V3) -> f32| values.iter().map(pick).sum::<f32>() / values.len() as f32;
+                let facing = outward[middle].z;
+                let wide = lerp(0.42, 1.0, smoothstep(0.0, 0.75, facing.abs()));
+                let flat_spine: Vec<V2> = spine.iter().map(|p| flat(*p)).collect();
+                let mut lock = Lock::along(tuft.half_width * wide * (1.0 + random(6) * 0.5), tuft.root, 0.42, flat_spine);
+                lock.gloss = gloss;
+                let lock = lock.lifted(saturate(tuft.half_width / 20.0)).blown(wind, seed);
+                strands.push(Strand {
+                    lock,
+                    split: tuft.split,
+                    spread: tuft.spread,
+                    order: mean(&spine, &|p| p.z) + tuft.layer * 40.0 + random(7) * 10.0,
+                    facing,
+                    light: mean(&outward, &|n| n.dot(toward.normalized())),
+                    seed,
+                });
+            }
+        }
+    }
+    strands.sort_by(|a, b| a.order.total_cmp(&b.order));
+    Groomed { strands }
+}
+
+pub fn dimmed(tone: &HairTone, light: f32) -> HairTone {
+    let mix = |color: V3, dark: V3| dark.lerp(color, light);
+    HairTone {
+        root: mix(tone.root, tone.shade * 0.8),
+        tip: mix(tone.tip, tone.shade),
+        shade: mix(tone.shade, tone.shade * 0.65),
+        strand: mix(tone.strand, tone.shade * 0.6),
+        shine: mix(tone.shine, tone.tip),
+        line: tone.line,
+    }
+}
+
+impl Groomed {
+    /// Draws the hair behind the head, or the hair in front of it.
+    pub fn draw(&self, pen: &mut Pen, look: &HairLook, behind: bool) {
+        for strand in self.strands.iter().filter(|strand| (strand.facing < 0.0) == behind || behind) {
+            let light = if behind { 0.15 } else { smoothstep(-0.35, 0.35, strand.light) };
+            let look = HairLook { tone: dimmed(&look.tone, light), seed: look.seed + strand.seed, ..*look };
+            let mut locks = vec![strand.lock.clone()];
+            locks.extend(strand.lock.split(strand.split, strand.spread, strand.seed));
+            draw_locks(pen, &locks, &look);
+        }
+    }
+}

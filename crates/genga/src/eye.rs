@@ -1,9 +1,9 @@
 //! An eye built in layers, the way key animators paint them: ball, iris, lens, lid shadow, lights, lashes.
 
-use genga::canvas::Canvas;
-use genga::math::{V2, V3, hash, lerp, smoothstep, v2, v3};
-use genga::pen::Pen;
-use genga::raster::{Nib, Path, curve, smooth_curve};
+use crate::canvas::Canvas;
+use crate::math::{V2, V3, hash, lerp, smoothstep, v2, v3};
+use crate::pen::Pen;
+use crate::raster::{Nib, Path, curve, smooth_curve};
 
 #[derive(Clone, Copy, Debug)]
 pub struct EyeTone {
@@ -57,9 +57,22 @@ fn pick(line: &[V2], t: f32) -> V2 {
     line[i].lerp(line[i + 1], place - i as f32)
 }
 
-/// `open` is 0 for closed and 1 for the normal gaze. `gaze` moves the iris in drawing units.
-/// `scene` is what the eye looks at. It mirrors in the lens.
-pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2, scene: Option<&Canvas>) {
+/// What an eye does at one moment.
+#[derive(Clone, Copy)]
+pub struct Glance<'a> {
+    /// 0 is closed, 1 is the normal gaze.
+    pub open: f32,
+    /// Moves the iris, in drawing units.
+    pub gaze: V2,
+    /// What the eye looks at. It mirrors in the lens.
+    pub scene: Option<&'a Canvas>,
+    /// -1 if the drawing of this eye is mirrored, else 1. The glints of both eyes lie on the same side.
+    pub side: f32,
+}
+
+pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, glance: Glance) {
+    let Glance { open, gaze, scene, side } = glance;
+    let shine = v2(shape.glint.x * side, shape.glint.y);
     let upper = between(shape.upper, shape.upper_closed, open);
     let lower = between(shape.lower, shape.lower_closed, open);
     let unit = pen.unit();
@@ -92,7 +105,7 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2
             let (s, c) = angle.sin_cos();
             let ray = |r: f32| v2(center.x + c * size.x * r, center.y + s * size.y * r);
             let line = [ray(lerp(0.40, 0.55, hash(i, 2, 9))), ray(lerp(0.74, 0.92, hash(i, 3, 9)))];
-            let mask = pen.canvas.mask(&genga::raster::stroke(
+            let mask = pen.canvas.mask(&crate::raster::stroke(
                 &line.map(|p| pen.put(p)),
                 Nib::new(lerp(0.7, 1.7, hash(i, 4, 9)) * unit, 0.2, 0.6),
             ));
@@ -103,8 +116,8 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2
         let crescent = disc(pen, v2(0.0, size.y * 0.10), v2(0.80, 0.80)).outside(&disc(pen, v2(0.0, -size.y * 0.16), v2(0.86, 0.84)));
         pen.canvas.fill(&crescent.softened(1.2 * unit).inside(&inner), tone.glow, 0.85);
         // The surroundings mirror in the lens: a bright strip on the side of the light, sky below it.
-        let mirrored = disc(pen, v2(size.x * shape.glint.x * 0.5, size.y * 0.22), v2(0.62, 0.40))
-            .outside(&disc(pen, v2(-size.x * shape.glint.x * 0.35, size.y * 0.02), v2(0.74, 0.56)));
+        let mirrored = disc(pen, v2(size.x * shine.x * 0.5, size.y * 0.22), v2(0.62, 0.40))
+            .outside(&disc(pen, v2(-size.x * shine.x * 0.35, size.y * 0.02), v2(0.74, 0.56)));
         pen.canvas.fill(&mirrored.softened(0.7 * unit).inside(&inner), tone.glow, 0.75);
         let pupil = disc(pen, v2(0.0, -size.y * 0.04), v2(0.42, 0.45));
         pen.canvas.fill(&pupil.softened(1.2 * unit).inside(&ball), tone.pupil, 0.6);
@@ -132,13 +145,13 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2
         let shadow = ball.clone().outside(&lowered);
         pen.canvas.multiply(&shadow.softened(0.9 * unit).inside(&ball), tone.ball_shade.lerp(tone.iris_top, 0.35), 0.75);
 
-        let glint = disc(pen, v2(size.x * shape.glint.x, size.y * shape.glint.y), shape.glint_size);
+        let glint = disc(pen, v2(size.x * shine.x, size.y * shine.y), shape.glint_size);
         pen.canvas.fill(&glint, tone.glint, 1.0);
-        let small = disc(pen, v2(-size.x * shape.glint.x * 0.9, size.y * 0.42), shape.glint_size * 0.45);
+        let small = disc(pen, v2(-size.x * shine.x * 0.9, size.y * 0.42), shape.glint_size * 0.45);
         pen.canvas.fill(&small, tone.glint, 0.9);
         let wet: Vec<V2> =
             lower.iter().filter(|p| (p.x - center.x).abs() < size.x * 0.95).map(|p| pen.put(*p - v2(0.0, 2.2))).collect();
-        let wet = pen.canvas.mask(&genga::raster::stroke(&wet, Nib::tapered(1.5 * unit)));
+        let wet = pen.canvas.mask(&crate::raster::stroke(&wet, Nib::tapered(1.5 * unit)));
         pen.canvas.fill(&wet.inside(&ball), tone.glint, 0.55);
     }
 

@@ -185,6 +185,11 @@ impl Canvas {
         });
     }
 
+    /// Removes the paint inside the mask.
+    pub fn cut(&mut self, mask: &Mask) {
+        self.modulate_at(mask, |_, _, pixel, amount| pixel.map(|value| value * (1.0 - amount)));
+    }
+
     /// Multiplies this cel with a colour that changes across the picture.
     pub fn tint(&mut self, paint: impl Into<Paint>) {
         let paint = paint.into();

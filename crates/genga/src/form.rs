@@ -1,0 +1,271 @@
+//! Solid forms under a drawing. A form gives a flat drawing its volume: it turns the lines, finds the outline and
+//! throws the shadows. The drawing itself stays ink and flat colour.
+
+use crate::math::{Affine, V2, V3, saturate, smoothstep, v2, v3};
+use crate::raster::Mask;
+use rayon::prelude::*;
+use std::f32::consts::{PI, TAU};
+
+/// Distance of the viewer in drawing units. Near parts look slightly larger than far ones.
+const VIEWER: f32 = 2600.0;
+/// Fine pixels per pixel along one side.
+const FINE: usize = 2;
+const ROWS: usize = 200;
+const COLUMNS: usize = 256;
+
+pub trait Form: Sync {
+    /// The surface at an angle around the upright axis and at a share of the height. The angle is 0 in front, PI / 2
+    /// at the viewer's right and PI at the back. The height runs from 0 at the top to 1 at the bottom.
+    /// `x` grows to the right, `y` down and `z` toward the viewer.
+    fn surface(&self, around: f32, height: f32) -> V3;
+}
+
+/// How a form is held. All angles are in radians.
+#[derive(Clone, Copy, Debug)]
+pub struct Stance {
+    /// Turned to the viewer's left.
+    pub turn: f32,
+    /// Bowed down.
+    pub nod: f32,
+    /// Leaned to the viewer's right.
+    pub tilt: f32,
+    pub pivot: V3,
+}
+
+impl Stance {
+    pub const FRONT: Stance = Stance { turn: 0.0, nod: 0.0, tilt: 0.0, pivot: v3(0.0, 0.0, 0.0) };
+
+    pub fn rotate(&self, d: V3) -> V3 {
+        let (s, c) = self.nod.sin_cos();
+        let d = v3(d.x, d.y * c + d.z * s, d.z * c - d.y * s);
+        let (s, c) = self.turn.sin_cos();
+        let d = v3(d.x * c - d.z * s, d.y, d.x * s + d.z * c);
+        let (s, c) = self.tilt.sin_cos();
+        v3(d.x * c - d.y * s, d.x * s + d.y * c, d.z)
+    }
+
+    pub fn apply(&self, p: V3) -> V3 {
+        self.rotate(p - self.pivot) + self.pivot
+    }
+
+    /// Where a point of the form appears in the drawing.
+    pub fn see(&self, p: V3) -> V2 {
+        flat(self.apply(p))
+    }
+}
+
+/// Projects a point in front of the viewer onto the drawing.
+pub fn flat(p: V3) -> V2 {
+    let near = VIEWER / (VIEWER - p.z);
+    v2(p.x * near, p.y * near)
+}
+
+/// What the viewer sees at one fine pixel.
+#[derive(Clone, Copy, Debug)]
+pub struct Spot {
+    /// Distance toward the viewer in drawing units.
+    pub depth: f32,
+    pub normal: V3,
+    /// Angle and height share on the form.
+    pub around: f32,
+    pub height: f32,
+    /// Number of the form.
+    pub part: u8,
+}
+
+const EMPTY: Spot = Spot { depth: f32::MIN, normal: v3(0.0, 0.0, 1.0), around: 0.0, height: 0.0, part: u8::MAX };
+
+/// All forms of a figure as the viewer sees them.
+pub struct Relief {
+    width: usize,
+    height: usize,
+    spots: Vec<Spot>,
+    place: Affine,
+}
+
+struct Corner {
+    at: V2,
+    spot: Spot,
+}
+
+impl Relief {
+    /// `place` maps drawing units to pixels of a picture of the given size.
+    pub fn new(width: usize, height: usize, place: Affine) -> Relief {
+        let (width, height) = (width * FINE, height * FINE);
+        Relief { width, height, spots: vec![EMPTY; width * height], place }
+    }
+
+    fn unit(&self) -> f32 {
+        self.place.mean_scale() * FINE as f32
+    }
+
+    pub fn add(&mut self, part: u8, form: &dyn Form, stance: &Stance) {
+        let points: Vec<V3> = (0..=ROWS)
+            .into_par_iter()
+            .flat_map_iter(|row| {
+                (0..=COLUMNS).map(move |column| stance.apply(form.surface(column as f32 / COLUMNS as f32 * TAU - PI, row as f32 / ROWS as f32)))
+            })
+            .collect();
+        let at = |row: usize, column: usize| points[row * (COLUMNS + 1) + column];
+        let place = self.place;
+        let at = &at;
+        let corners: Vec<Corner> = (0..=ROWS)
+            .into_par_iter()
+            .flat_map_iter(|row| {
+                (0..=COLUMNS).map(move |column| {
+                    let p = at(row, column);
+                    let (left, right) = (if column == 0 { COLUMNS - 1 } else { column - 1 }, if column == COLUMNS { 1 } else { column + 1 });
+                    // At the poles the ring shrinks to a point, so the neighbour ring gives the direction around.
+                    let ring = row.clamp(1, ROWS - 1);
+                    let across = at(ring, right) - at(ring, left);
+                    let down = at((row + 1).min(ROWS), column) - at(row.saturating_sub(1), column);
+                    let spot = Spot {
+                        depth: p.z,
+                        normal: across.cross(down).normalized(),
+                        around: column as f32 / COLUMNS as f32 * TAU - PI,
+                        height: row as f32 / ROWS as f32,
+                        part,
+                    };
+                    Corner { at: place.apply(flat(p)) * FINE as f32, spot }
+                })
+            })
+            .collect();
+        for row in 0..ROWS {
+            for column in 0..COLUMNS {
+                let first = row * (COLUMNS + 1) + column;
+                let (a, b, c, d) = (&corners[first], &corners[first + 1], &corners[first + COLUMNS + 2], &corners[first + COLUMNS + 1]);
+                self.triangle(a, b, c);
+                self.triangle(a, c, d);
+            }
+        }
+    }
+
+    fn triangle(&mut self, a: &Corner, b: &Corner, c: &Corner) {
+        let area = (b.at.x - a.at.x) * (c.at.y - a.at.y) - (b.at.y - a.at.y) * (c.at.x - a.at.x);
+        if area.abs() < 1e-6 {
+            return;
+        }
+        let range = |low: f32, high: f32, limit: usize| (low.floor().max(0.0) as usize, (high.ceil() + 1.0).clamp(0.0, limit as f32) as usize);
+        let (x0, x1) = range(a.at.x.min(b.at.x).min(c.at.x), a.at.x.max(b.at.x).max(c.at.x), self.width);
+        let (y0, y1) = range(a.at.y.min(b.at.y).min(c.at.y), a.at.y.max(b.at.y).max(c.at.y), self.height);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let p = v2(x as f32 + 0.5, y as f32 + 0.5);
+                let side = |from: V2, to: V2| ((to.x - from.x) * (p.y - from.y) - (to.y - from.y) * (p.x - from.x)) / area;
+                let (wc, wa) = (side(a.at, b.at), side(b.at, c.at));
+                let wb = 1.0 - wa - wc;
+                if wa < -1e-4 || wb < -1e-4 || wc < -1e-4 {
+                    continue;
+                }
+                let depth = a.spot.depth * wa + b.spot.depth * wb + c.spot.depth * wc;
+                let spot = &mut self.spots[y * self.width + x];
+                if depth > spot.depth {
+                    *spot = Spot {
+                        depth,
+                        normal: (a.spot.normal * wa + b.spot.normal * wb + c.spot.normal * wc).normalized(),
+                        around: a.spot.around * wa + b.spot.around * wb + c.spot.around * wc,
+                        height: a.spot.height * wa + b.spot.height * wb + c.spot.height * wc,
+                        part: a.spot.part,
+                    };
+                }
+            }
+        }
+    }
+
+    fn fine_mask(&self, value: impl Fn(usize, usize) -> f32 + Sync) -> Mask {
+        let mut coverage = vec![0.0f32; self.width * self.height];
+        coverage.par_chunks_mut(self.width).enumerate().for_each(|(y, row)| row.iter_mut().enumerate().for_each(|(x, out)| *out = value(x, y)));
+        Mask { x: 0, y: 0, width: self.width, height: self.height, coverage }
+    }
+
+    fn coarse(&self, fine: &Mask) -> Mask {
+        Mask::from_function(0, 0, self.width / FINE, self.height / FINE, |x, y| {
+            let (x, y) = (x * FINE as i32, y * FINE as i32);
+            let sum: f32 = (0..FINE as i32).flat_map(|j| (0..FINE as i32).map(move |i| fine.at(x + i, y + j))).sum();
+            sum / (FINE * FINE) as f32
+        })
+    }
+
+    /// The area whose spots satisfy a condition, given as a share 0..1.
+    pub fn mask(&self, value: impl Fn(&Spot) -> f32 + Sync) -> Mask {
+        let fine = self.fine_mask(|x, y| {
+            let spot = &self.spots[y * self.width + x];
+            if spot.part == u8::MAX { 0.0 } else { value(spot) }
+        });
+        self.coarse(&fine)
+    }
+
+    pub fn part(&self, part: u8) -> Mask {
+        self.mask(|spot| (spot.part == part) as u8 as f32)
+    }
+
+    /// The area where a signed value on the surface is above zero, with a smooth border.
+    pub fn above(&self, value: impl Fn(&Spot) -> f32 + Sync) -> Mask {
+        let at = |x: usize, y: usize| value(&self.spots[y.min(self.height - 1) * self.width + x.min(self.width - 1)]);
+        let fine = self.fine_mask(|x, y| {
+            let spot = &self.spots[y * self.width + x];
+            if spot.part == u8::MAX {
+                return 0.0;
+            }
+            let here = value(spot);
+            let slope = (at(x + 1, y) - here).abs().max((at(x, y + 1) - here).abs()).clamp(1e-4, 0.2);
+            saturate(here / slope * 0.5 + 0.5)
+        });
+        self.coarse(&fine)
+    }
+
+    /// The area that the forms themselves keep in the dark. `toward` points to the light, `reach` is the length of
+    /// the longest shadow in drawing units.
+    pub fn cast(&self, toward: V3, reach: f32) -> Mask {
+        const STEP: f32 = 2.5;
+        let toward = toward.normalized();
+        let step = v2(toward.x, toward.y) * (STEP * self.unit());
+        let hidden = self.fine_mask(|x, y| {
+            let spot = &self.spots[y * self.width + x];
+            if spot.part == u8::MAX || spot.normal.dot(toward) <= 0.0 {
+                return 0.0;
+            }
+            for k in 2..(reach / STEP) as i32 {
+                let (px, py) = (x as f32 + step.x * k as f32, y as f32 + step.y * k as f32);
+                if px < 0.0 || py < 0.0 || px >= self.width as f32 || py >= self.height as f32 {
+                    break;
+                }
+                let depth = spot.depth + toward.z * STEP * k as f32;
+                let between = self.spots[py as usize * self.width + px as usize].depth - depth;
+                if between > 2.0 && between < 90.0 {
+                    return 1.0;
+                }
+            }
+            0.0
+        });
+        let mut smooth = hidden.softened(0.9 * self.unit());
+        smooth.coverage.par_iter_mut().for_each(|c| *c = smoothstep(0.40, 0.60, *c));
+        self.coarse(&smooth)
+    }
+
+    /// Lines where one place of a form hides another place of the same form, such as the ridge of a turned nose.
+    /// The line fades where the two places meet, like a lifted pen.
+    pub fn folds(&self, part: u8, width: f32) -> Mask {
+        let jump = |a: &Spot, x: usize, y: usize| {
+            let b = &self.spots[y.min(self.height - 1) * self.width + x.min(self.width - 1)];
+            if a.part == part && b.part == part { smoothstep(2.0, 16.0, (a.depth - b.depth).abs()) } else { 0.0 }
+        };
+        let edge = self.fine_mask(|x, y| {
+            let spot = &self.spots[y * self.width + x];
+            jump(spot, x + 1, y).max(jump(spot, x, y + 1))
+        });
+        let sigma = width * self.unit() * 0.5;
+        let mut line = edge.softened(sigma);
+        line.coverage.par_iter_mut().for_each(|c| *c = smoothstep(0.35, 0.75, *c * sigma * 2.2));
+        self.coarse(&line)
+    }
+
+    /// The spot under a pixel of the picture.
+    pub fn at(&self, x: f32, y: f32) -> Option<&Spot> {
+        let (x, y) = ((x * FINE as f32) as i32, (y * FINE as f32) as i32);
+        if x < 0 || y < 0 || x >= self.width as i32 || y >= self.height as i32 {
+            return None;
+        }
+        Some(&self.spots[y as usize * self.width + x as usize]).filter(|spot| spot.part != u8::MAX)
+    }
+}

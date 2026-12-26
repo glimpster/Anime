@@ -1,6 +1,6 @@
 //! Mira from behind on the Iron Footbridge, small in the picture. Units: her feet stand at the origin, she is 172 tall.
 
-use super::brush::{Guide, grown, ink_all};
+use genga::brush::{Guide, grown, ink_all};
 use genga::hair::{HairLook, HairTone, Wind, draw_locks};
 use genga::math::{Affine, V2, V3, hash, lerp, rgb, v2};
 use genga::pen::Pen;
