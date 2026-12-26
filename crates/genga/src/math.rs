@@ -55,6 +55,14 @@ impl V2 {
     }
 }
 
+impl Div for V3 {
+    type Output = V3;
+    #[inline(always)]
+    fn div(self, o: V3) -> V3 {
+        v3(self.x / o.x, self.y / o.y, self.z / o.z)
+    }
+}
+
 impl V3 {
     pub const ZERO: V3 = v3(0.0, 0.0, 0.0);
     pub const UP: V3 = v3(0.0, 1.0, 0.0);

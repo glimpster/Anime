@@ -143,7 +143,7 @@ impl Lock {
             lerp(self.root, 1.0, s * (2.0 - s))
         } else {
             let s = (t - self.belly) / (1.0 - self.belly);
-            (1.0 - s.powf(1.7)).max(0.0)
+            (1.0 - s.powf(1.45)).max(0.0)
         };
         self.half_width * shape
     }
@@ -187,7 +187,7 @@ impl Lock {
         if self.lift > 0.0 {
             let drop = (v2(0.0, 1.0) - look.light * 0.7) * (self.half_width * 0.22 + 3.0) * unit;
             let shadow = mask.shifted(drop).softened(1.6 * unit);
-            pen.canvas.multiply(&shadow, V3::splat(0.30), 0.62 * self.lift);
+            pen.canvas.multiply(&shadow, V3::splat(0.25).lerp(tone.shade / tone.root.max(V3::splat(1e-3)), 0.6), 0.62 * self.lift);
         }
         let ends = Paint::Linear { from: pen.put(self.at(0.0, 0.0)), to: pen.put(self.at(1.0, 0.0)), start: tone.root, end: tone.tip };
         pen.canvas.fill(&mask, ends, 1.0);

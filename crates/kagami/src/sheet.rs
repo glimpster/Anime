@@ -1,11 +1,12 @@
+use crate::{backdrop, shot};
 use crate::cast::front::{self, Face};
-use crate::cast::mira;
+use crate::cast::{kagami, mira};
 use crate::cast::hand::{Hand, HandPose, Sleeve};
 use crate::cast::palette::Palette;
 use crate::cast::profile::{self, Profile};
 use genga::canvas::Canvas;
 use genga::encode::write_png;
-use genga::hair::Wind;
+use genga::hair::{Wind, on_new_cel};
 use genga::math::{Affine, Frame, V3, rgb, v2, v3};
 use genga::pen::Pen;
 use genga::post::{Grade, finish};
@@ -34,12 +35,22 @@ pub fn model(name: &str, output: &Path, zoom: Option<[f32; 3]>) -> Result<()> {
                 front::draw(&mut Pen::new(&mut canvas, place, 0), &palette, face);
             }
         }
+        "evening" => canvas = backdrop::evening(width, height),
         "mira" => {
             mira::over_sky(&mut canvas);
             let [scale, x, y] = zoom.unwrap_or([1.2, 150.0, 60.0]);
             let place = Affine::translate(-x, -y).then(Affine::scale(scale, scale)).then(Affine::translate(960.0, 540.0));
             let wind = Wind { time: 0.4, swing: 14.0, push: v2(46.0, -10.0), period: 2.4 };
             mira::draw(&mut Pen::new(&mut canvas, place, 0), &mira::Pose { wind, ..Default::default() });
+        }
+        "kagami" => {
+            canvas.flood(rgb(0x1a2036));
+            let [scale, x, y] = zoom.unwrap_or([1.2, 90.0, 80.0]);
+            let place = Affine::translate(-x, -y).then(Affine::scale(scale, scale)).then(Affine::translate(960.0, 540.0));
+            let pen = Pen::new(&mut canvas, place, 0);
+            let mut cel = on_new_cel(&pen, |pen| kagami::draw(pen, &kagami::night(), &kagami::Pose::default()));
+            kagami::light_in_the_dark(&mut cel, scale, rgb(0xbfd6ff), rgb(0xff2a30));
+            canvas.over(&cel, 1.0);
         }
         "profile" => {
             let palette = Palette::neutral();
@@ -84,6 +95,16 @@ pub fn model(name: &str, output: &Path, zoom: Option<[f32; 3]>) -> Result<()> {
     }
     let grade = Grade { vignette: 0.0, grain: 0.0, bloom: 0.0, ..Grade::default() };
     write_png(output, &finish(&canvas, &grade, 0), width, height)
+}
+
+/// Renders one picture of a shot.
+pub fn still(name: &str, time: f32, output: &Path) -> Result<()> {
+    let (width, height) = (1920, 1080);
+    let picture = match name {
+        "mira" => shot::mira_evening(time, width, height),
+        _ => return Err(Error::other(format!("there is no shot called '{name}'"))),
+    };
+    write_png(output, &picture, width, height)
 }
 
 fn studio_light() -> CelLight {

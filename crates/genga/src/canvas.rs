@@ -57,6 +57,40 @@ impl Canvas {
         self.pixels.fill([color.x, color.y, color.z, 1.0]);
     }
 
+    /// Writes the raw picture, so that a slow painting is done only once.
+    pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        let mut bytes = Vec::with_capacity(16 + self.pixels.len() * 16);
+        bytes.extend((self.width as u64).to_le_bytes());
+        bytes.extend((self.height as u64).to_le_bytes());
+        bytes.extend(self.pixels.iter().flatten().flat_map(|value| value.to_le_bytes()));
+        // A finished file appears at once, so an interrupted run leaves no half picture behind.
+        let draft = path.with_extension("draft");
+        std::fs::write(&draft, bytes)?;
+        std::fs::rename(draft, path)
+    }
+
+    /// Reads a picture written by `save`. Returns nothing if there is no such file.
+    pub fn load(path: &std::path::Path) -> std::io::Result<Option<Canvas>> {
+        let bytes = match std::fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let damaged = || std::io::Error::other(format!("{} is damaged", path.display()));
+        let (head, body) = bytes.split_at_checked(16).ok_or_else(damaged)?;
+        let size = |part: &[u8]| part.iter().rev().fold(0usize, |sum, byte| sum << 8 | *byte as usize);
+        let (width, height) = (size(&head[..8]), size(&head[8..]));
+        if body.len() != width * height * 16 {
+            return Err(damaged());
+        }
+        let value = |part: &[u8]| f32::from_le_bytes([part[0], part[1], part[2], part[3]]);
+        let pixels = body.chunks_exact(16).map(|p| [value(&p[..4]), value(&p[4..8]), value(&p[8..12]), value(&p[12..])]).collect();
+        Ok(Some(Canvas { width, height, pixels }))
+    }
+
     pub fn mask(&self, path: &Path) -> Mask {
         rasterize(path, self.width, self.height)
     }

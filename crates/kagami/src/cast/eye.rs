@@ -78,7 +78,7 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2
         pen.canvas.fill(&whole.softened(1.1 * unit).inside(&ball), tone.ring, 0.55);
         pen.canvas.fill(&whole, tone.ring, 1.0);
         let inner = disc(pen, v2(0.0, 0.0), v2(0.89, 0.92));
-        let split = center.y + size.y * 0.05;
+        let split = center.y + size.y * 0.16;
         let above = pen.gradient(v2(center.x, center.y - size.y * 0.75), v2(center.x, split), tone.iris_top, tone.iris);
         pen.canvas.fill(&inner, above, 1.0);
         let below = pen.mask_of(Path::rectangle(center.x - size.x * 2.0, split, size.x * 4.0, size.y * 2.0)).inside(&inner);
@@ -100,7 +100,11 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2
 
         let crescent = disc(pen, v2(0.0, size.y * 0.10), v2(0.80, 0.80)).outside(&disc(pen, v2(0.0, -size.y * 0.16), v2(0.86, 0.84)));
         pen.canvas.fill(&crescent.softened(1.2 * unit).inside(&inner), tone.glow, 0.85);
-        let pupil = disc(pen, v2(0.0, -size.y * 0.02), v2(0.44, 0.46));
+        // The surroundings mirror in the lens: a bright strip on the side of the light, sky below it.
+        let mirrored = disc(pen, v2(size.x * shape.glint.x * 0.5, size.y * 0.22), v2(0.62, 0.40))
+            .outside(&disc(pen, v2(-size.x * shape.glint.x * 0.35, size.y * 0.02), v2(0.74, 0.56)));
+        pen.canvas.fill(&mirrored.softened(0.7 * unit).inside(&inner), tone.glow, 0.75);
+        let pupil = disc(pen, v2(0.0, -size.y * 0.04), v2(0.42, 0.45));
         pen.canvas.fill(&pupil.softened(1.2 * unit).inside(&ball), tone.pupil, 0.6);
         pen.canvas.fill(&pupil, tone.pupil, 1.0);
 
@@ -148,6 +152,15 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2
         let flick = smooth_curve(&[a, hollow(a), root + tip]).into_iter().chain(smooth_curve(&[root + tip, hollow(b), b]));
         pen.canvas.fill_path(&Path::polygon(flick.map(|p| pen.put(p)).collect()), tone.lash, 1.0);
     }
+
+    // Light on the upper edge of the lashes keeps the thick line from looking flat.
+    let gleam: Vec<V2> = (count * 11 / 20..count * 19 / 20)
+        .map(|i| {
+            let normal = (upper[(i + 1).min(count - 1)] - upper[i.saturating_sub(1)]).normalized().perpendicular();
+            upper[i] - normal * (up * lash_at(i as f32 / (count - 1) as f32) * 0.72)
+        })
+        .collect();
+    pen.ink_points(&gleam, Nib::tapered(1.3), tone.lash.lerp(tone.lash_soft, 0.55));
 
     let outer: Vec<V2> = lower[lower.len() * 2 / 5..].to_vec();
     pen.ink_points(&outer, Nib::new(2.6, 0.75, 0.1), tone.lash_soft.lerp(tone.lash, 0.45));
