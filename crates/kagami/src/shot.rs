@@ -34,6 +34,7 @@ pub const SHOTS: &[(&str, Shot)] = &[
     ("roof", crate::scenes::roof_dusk),
     ("window", crate::scenes::window_night),
     ("meadow", crate::scenes::meadow_noon),
+    ("fire", crate::scenes::fireside),
     ("title", crate::film::title),
     ("film", crate::film::picture),
 ];

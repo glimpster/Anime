@@ -16,7 +16,8 @@ use std::path::Path;
 const USAGE: &str = "usage: kagami model <name> <file.png> [scale x y]
        kagami still <shot> <seconds> <file.png> [<height>]
        kagami film <file.mp4> [picture height]
-       kagami measure <file.png> [left top right bottom]";
+       kagami measure <file.png> [left top right bottom]
+       kagami benchmark [picture height]";
 
 fn number(word: &str) -> Result<f32> {
     word.parse().map_err(|_| Error::other(format!("'{word}' is not a number")))
@@ -35,6 +36,8 @@ fn main() -> Result<()> {
             let height = number(height)? as usize;
             film::render(Path::new(output), height * 16 / 9, height)
         }
+        ["benchmark"] => benchmark::compare(1080),
+        ["benchmark", height] => benchmark::compare(number(height)? as usize),
         ["measure", picture] => benchmark::measure(Path::new(picture), None),
         ["measure", picture, left, top, right, bottom] => {
             benchmark::measure(Path::new(picture), Some([number(left)?, number(top)?, number(right)?, number(bottom)?]))

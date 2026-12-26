@@ -6,10 +6,9 @@ use genga::canvas::{Canvas, Paint};
 use genga::figure::{self, Acting, Cloth, Collar, Light, NAPE, Outfit, Panel, Person, Rim, SPINE};
 use genga::form::Stance;
 use genga::hair::{Wind, on_new_cel};
-use genga::math::{Affine, V2, V3, hash, lerp, rgb, v2, v3};
+use genga::math::{Affine, V2, V3, lerp, rgb, v2, v3};
 use genga::pen::Pen;
 use genga::post::{Grade, finish};
-use genga::raster::Path;
 use genga::sculpt::Plan;
 
 /// The sun stands low behind the city. Its light burns on every edge; the side toward the viewer lies in violet shade.
@@ -278,19 +277,6 @@ pub fn ren_evening(time: f32, width: usize, height: usize) -> Vec<u8> {
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.95, vignette: 0.24, grain: 0.012, saturation: 1.06, ..Grade::default() }, 0)
 }
 
-/// Flakes between the viewer and the wall of the night. Near ones are large and out of focus.
-fn snowfall(canvas: &mut Canvas, count: i32, sizes: [f32; 2], blur: f32, seed: i32) {
-    let scale = canvas.height as f32 / 1080.0;
-    let mut flakes = Canvas::like(canvas);
-    for i in 0..count {
-        let random = |k: i32| hash(i, k, seed);
-        let at = v2(random(1) * canvas.width as f32, random(2) * canvas.height as f32);
-        let size = lerp(sizes[0], sizes[1], random(3) * random(3)) * scale;
-        flakes.fill_path(&Path::ellipse(at, size, size * lerp(0.8, 1.2, random(4))), V3::splat(lerp(0.55, 1.0, random(5))), lerp(0.4, 0.95, random(6)));
-    }
-    canvas.over(&flakes.defocused(blur * scale), 1.0);
-}
-
 pub fn shiori_snow(_time: f32, width: usize, height: usize) -> Vec<u8> {
     let scale = height as f32 / 1080.0;
     let city = backdrop::night_city(width, height);
@@ -304,7 +290,7 @@ pub fn shiori_snow(_time: f32, width: usize, height: usize) -> Vec<u8> {
         let near = (-(v2(x, y) - lamp).length().powi(2) / (520.0 * scale).powi(2)).exp();
         [p[0] + 0.95 * near, p[1] + 0.48 * near, p[2] + 0.16 * near, 1.0]
     });
-    snowfall(&mut canvas, 420, [2.0, 8.0], 1.5, 3);
+    weather::snow(&mut canvas, 420, [2.0, 8.0], 1.5, 3);
     let coat = Cloth { lit: rgb(0x8a3240), shade: rgb(0x55203a), deep: rgb(0x38142c), line: rgb(0x1c0a18), ribs: 0 };
     let panels = [Panel { cloth: Cloth { lit: rgb(0x9a3a48), ..coat }, ..people::LAPEL }];
     let person = Person {
@@ -321,7 +307,7 @@ pub fn shiori_snow(_time: f32, width: usize, height: usize) -> Vec<u8> {
     let (head, chest) = held(-0.42, 0.10, 0.08);
     let acting = Acting { open: 0.72, gaze: v2(5.0, 1.0), smile: 0.16, lead: 0.5, wind: Wind { time: 0.3, swing: 8.0, push: v2(-24.0, -6.0), period: 2.4 }, scene: Some(&scene), ..Acting::calm(head, chest) };
     set(&mut canvas, &Setting { person: &person, light: &SNOWLIGHT, middle: v2(880.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &acting);
-    snowfall(&mut canvas, 46, [6.0, 26.0], 7.0, 9);
+    weather::snow(&mut canvas, 46, [6.0, 26.0], 7.0, 9);
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.95, vignette: 0.30, grain: 0.012, ..Grade::default() }, 0)
 }
 

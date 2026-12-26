@@ -118,3 +118,16 @@ pub fn specks(canvas: &mut Canvas, time: f32, count: i32, drift: V2, color: V3, 
         canvas.glow(&center.softened(radius * 0.25), color, twinkle);
     }
 }
+
+/// Snowflakes in the air. Near ones are large and out of focus.
+pub fn snow(canvas: &mut Canvas, count: i32, sizes: [f32; 2], blur: f32, seed: i32) {
+    let scale = canvas.height as f32 / 1080.0;
+    let mut flakes = Canvas::like(canvas);
+    for i in 0..count {
+        let random = |k: i32| hash(i, k, seed);
+        let at = v2(random(1) * canvas.width as f32, random(2) * canvas.height as f32);
+        let size = lerp(sizes[0], sizes[1], random(3) * random(3)) * scale;
+        flakes.fill_path(&Path::ellipse(at, size, size * lerp(0.8, 1.2, random(4))), V3::splat(lerp(0.55, 1.0, random(5))), lerp(0.4, 0.95, random(6)));
+    }
+    canvas.over(&flakes.defocused(blur * scale), 1.0);
+}

@@ -112,7 +112,8 @@ fn roof_sky() -> Sky {
     puffs.extend(tower(v3(12.0, 1.6, 26.0), 8.0, 15.0, 5));
     puffs.extend(tower(v3(0.0, 1.6, 40.0), 9.0, 8.0, 14));
     puffs.extend(tower(v3(30.0, 1.6, 38.0), 9.0, 13.0, 27));
-    Sky { sun: v3(-0.62, 0.10, 0.80).normalized(), puffs, ..backdrop::evening_sky() }
+    let gradient = vec![(0.0, rgb(0xffc48a)), (0.08, rgb(0xf5a08e)), (0.22, rgb(0xb88ab4)), (0.45, rgb(0x7476b4)), (0.72, rgb(0x46508e)), (1.0, rgb(0x2a3468))];
+    Sky { sun: v3(-0.62, 0.10, 0.80).normalized(), gradient, puffs, ..backdrop::evening_sky() }
 }
 
 fn roof(width: usize, height: usize) -> Canvas {
@@ -186,7 +187,7 @@ pub fn roof_dusk(time: f32, width: usize, height: usize) -> Vec<u8> {
         ..Acting::calm(head, chest)
     };
     set(&mut canvas, &Setting { person: &studies::ren(), light: &DUSK, middle: v2(1200.0, 410.0), zoom: 1.08, air: (rgb(0x9a5a8a), 0.05) }, &acting);
-    finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.85, vignette: 0.25, grain: 0.014, ..Grade::default() }, 0)
+    finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.85, vignette: 0.25, grain: 0.014, saturation: 0.86, ..Grade::default() }, 0)
 }
 
 /// The cold light of a city through a window at night, and a red sign in the room behind.
@@ -247,46 +248,67 @@ struct Passerby {
     lines: &'static [&'static str],
 }
 
+const COTTON: (V3, V3) = (rgb(0xf6f1e8), rgb(0x98a2ca));
+const TAN: (V3, V3) = (rgb(0xecc3a8), rgb(0xa27684));
+
+/// She has put her weight on the right leg and holds her hat against the wind.
 const WOMAN_FROM_BEHIND: Passerby = Passerby {
     parts: &[
-        ("6,560! 50,560! 47,640 42,718 44,742! 14,742! 15,718 9,640", rgb(0xe8bda6), rgb(0x9a6f7c)),
-        ("-50,560! -6,560! -9,640 -13,716 -12,742! -42,742! -41,716 -47,640", rgb(0xe8bda6), rgb(0x9a6f7c)),
-        ("10,730! 48,730! 53,752 46,762 12,762 8,752", rgb(0x5a3a34), rgb(0x2e1e2a)),
-        ("-46,730! -8,730! -6,752 -10,762 -44,762 -51,752", rgb(0x5a3a34), rgb(0x2e1e2a)),
-        ("-44,330! 44,330! 66,420 112,560 120,604! 70,590 20,612 -30,592 -72,600! -70,500 -58,410", rgb(0xf4efe6), rgb(0x9aa0c6)),
-        ("-16,96! 16,96! 20,132 62,140 76,168 70,250 48,336! 0,344 -48,336! -70,250 -76,168 -62,140 -20,132", rgb(0xf4efe6), rgb(0x9aa0c6)),
-        ("60,142! 80,156 96,230 100,310 104,372 100,396 90,398 86,372 78,310 66,240", rgb(0xf0c8b0), rgb(0xa87a86)),
-        ("-60,142! -82,156 -104,214 -96,268 -60,300 -30,304! -34,284 -66,268 -76,226 -62,200", rgb(0xf0c8b0), rgb(0xa87a86)),
-        ("0,-14 34,0 48,34 46,72 62,120 96,164 150,196! 120,200 160,232! 104,226 116,262! 66,226 40,246! 26,204 4,226! -18,196 -34,206! -44,150 -46,72 -46,30 -32,0", rgb(0x6a4636), rgb(0x2e2034)),
+        ("-20,540! 18,540! 22,610 16,660 20,716 22,740! -6,742! -10,700 -20,640", TAN.0, TAN.1),
+        ("26,540! 62,540! 58,610 66,664 58,716 60,742! 34,742! 34,700 26,640", TAN.0, TAN.1),
+        ("-12,730! 24,728! 28,750 20,762 -10,762 -16,750", rgb(0x7a4a3c), rgb(0x3a2430)),
+        ("30,730! 62,730! 68,752 60,763 32,763 28,750", rgb(0x7a4a3c), rgb(0x3a2430)),
+        // The dress swings to the right.
+        ("-34,318! 0,326 40,314! 66,392 108,476 168,548 196,586! 150,584 112,606 70,590 28,610 -10,592 -52,602! -58,520 -50,420", COTTON.0, COTTON.1),
+        ("-52,150! -20,136 24,134 56,146! 62,196 50,256 40,316! 2,328 -36,320! -46,262 -58,200", COTTON.0, COTTON.1),
+        // The left arm hangs down, the right one reaches to the hat.
+        ("-54,148! -70,166 -82,232 -90,300 -96,366 -100,398 -92,412 -82,400 -74,360 -66,300 -54,226!", TAN.0, TAN.1),
+        ("50,144! 74,150 104,126 118,92 104,60 82,30 66,18! 56,26 60,38! 78,64 88,92 78,114 56,130!", TAN.0, TAN.1),
+        ("4,20! 34,24 44,56 46,100 66,146 104,190 158,226! 124,226 146,262! 100,250 98,280! 62,250 34,268! 26,236 2,250! -18,226 -34,236! -44,180 -42,110 -40,56 -30,26!", rgb(0x6e4836), rgb(0x30223a)),
+        // The hat.
+        ("-88,38! -60,26 -34,22 -30,-6 -14,-26 10,-30 32,-20 40,4 42,20 66,20 92,28! 70,42 30,50 -20,52 -64,48", rgb(0xf0d8a0), rgb(0xa88a78)),
+        ("-34,14! 0,20 41,8! 42,20 0,32 -34,26!", rgb(0x8a3a44), rgb(0x4c2438)),
     ],
     shades: &[
-        (4, "10,340! 44,330! 66,420 112,560 120,604! 70,590 40,604! 34,500"),
-        (5, "14,140! 62,140 76,168 70,250 48,336! 14,342! 26,250"),
-        (8, "8,-10! 34,0 48,34 46,72 62,120 96,164 150,196! 120,200 160,232! 104,226 116,262! 66,226 40,246! 26,190 20,100"),
+        (0, "4,540! 18,540! 22,610 16,660 20,716 22,740! 8,741! 6,660"),
+        (1, "46,540! 62,540! 58,610 66,664 58,716 60,742! 48,742! 50,660"),
+        (4, "-34,318! 0,326 40,314! 44,336 0,344 -36,336!"),
+        (4, "20,346! 40,330! 66,392 108,476 168,548 196,586! 150,584 112,606! 80,540 50,460"),
+        (4, "-20,360! -14,440 -20,520 -30,600! -10,592! 0,500 -4,420"),
+        (5, "26,250! 60,200! 50,256 40,316! 10,326! 22,290"),
+        (6, "-66,300! -54,226! -60,170! -66,230 -78,310 -88,390! -74,360"),
+        (8, "14,30! 34,24 44,56 46,100 66,146 104,190 158,226! 124,226 146,262! 100,250 98,280! 62,250 34,268! 40,220 22,150 14,90"),
+        (9, "-64,48! -20,52 30,50 70,42 92,28! 40,38 -20,40"),
     ],
-    lines: &["-20,350 -34,450 -46,560", "6,352 10,460 4,580", "30,350 50,450 74,560", "10,20 24,70 34,140 60,190", "-16,20 -20,80 -12,150 -4,200"],
+    lines: &["-6,350 -16,450 -26,590", "20,350 40,450 72,586", "36,336 80,440 140,570", "8,60 14,120 34,190 70,236", "-14,60 -16,130 -6,200 8,236", "28,60 34,120 60,180 104,216"],
 };
 
+/// He stands with his hands in his pockets and one leg relaxed.
 const MAN_FROM_BEHIND: Passerby = Passerby {
     parts: &[
-        ("4,420! 56,420! 58,560 52,690 56,742! 14,742! 14,690 8,560", rgb(0x55607e), rgb(0x2a2c4c)),
-        ("-56,420! -4,420! -8,560 -20,690 -20,742! -62,742! -58,690 -60,560", rgb(0x55607e), rgb(0x2a2c4c)),
-        ("12,734! 58,734! 64,754 56,764 14,764 10,752", rgb(0x3a2e34), rgb(0x1c1826)),
-        ("-64,734! -18,734! -16,752 -20,764 -62,764 -70,754", rgb(0x3a2e34), rgb(0x1c1826)),
-        ("-20,92! 20,92! 24,126 80,138 98,176 88,290 66,436! 0,446 -66,436! -88,290 -98,176 -80,138 -24,126", rgb(0xf6f2ec), rgb(0x9aa0c8)),
-        ("80,140! 104,160 116,250 114,340 104,420! 72,420! 84,340 86,250 74,190", rgb(0xf6f2ec), rgb(0x9aa0c8)),
-        ("-80,140! -104,160 -116,250 -114,340 -104,420! -72,420! -84,340 -86,250 -74,190", rgb(0xf6f2ec), rgb(0x9aa0c8)),
-        ("-19,70! 19,70! 20,112 0,122 -20,112", rgb(0xe6b698), rgb(0x9a6a74)),
-        ("0,-12 34,-2 46,30 58,26! 48,52 60,66! 42,74 34,96! 22,84 14,102! 0,88 -14,102! -22,84 -36,94! -44,66 -56,60! -46,34 -52,14! -36,0", rgb(0x3e3a48), rgb(0x1c1a2c)),
+        ("6,410! 60,404! 66,500 58,590 60,680 64,742! 26,744! 22,660 12,560", rgb(0x55607e), rgb(0x282a4a)),
+        ("-58,404! -2,410! -4,520 -22,600 -34,680 -36,742! -76,740! -72,670 -64,580 -66,490", rgb(0x55607e), rgb(0x282a4a)),
+        ("22,734! 64,734! 72,754 62,765 26,765 18,752", rgb(0x4a3a3a), rgb(0x1e1a2a)),
+        ("-78,732! -36,734! -34,752 -42,765 -84,763 -92,752", rgb(0x4a3a3a), rgb(0x1e1a2a)),
+        ("-16,100! 18,100! 26,124 58,136 82,152! 78,230 66,320 70,414! 30,430 -20,428 -66,414! -64,320 -78,230 -84,154! -58,136 -24,124", COTTON.0, COTTON.1),
+        // Elbows point outward, the hands are in the pockets.
+        ("70,144! 94,166 112,226 124,288 110,346 84,398 64,416! 50,398! 72,358 86,300 76,240 62,190", COTTON.0, COTTON.1),
+        ("-72,146! -98,168 -114,228 -126,290 -112,348 -86,398 -66,416! -52,398! -72,356 -88,300 -78,240 -64,190", COTTON.0, COTTON.1),
+        ("-20,84! 22,84! 24,114 2,122 -22,114", TAN.0, TAN.1),
+        ("-6,-24 24,-26 48,-8 60,18 60,44 72,58! 56,62 52,84! 42,80 32,104! 22,96 12,112! 2,98 -14,108! -22,92 -36,98! -42,82 -50,78! -54,52 -56,24 -46,-4 -26,-20", rgb(0x3e3a48), rgb(0x1a182c)),
     ],
     shades: &[
-        (0, "30,420! 56,420! 58,560 52,690 56,742! 34,742! 34,600"),
-        (1, "-26,420! -4,420! -8,560 -20,690 -20,742! -38,742! -34,600"),
-        (4, "20,130! 80,138 98,176 88,290 66,436! 22,442! 40,300 34,200"),
-        (5, "92,150! 104,160 116,250 114,340 104,420! 88,420! 100,300"),
-        (8, "10,-8! 34,-2 46,30 58,26! 48,52 60,66! 42,74 34,96! 22,84 14,102! 8,60"),
+        (0, "36,408! 60,404! 66,500 58,590 60,680 64,742! 46,743! 44,640 46,520"),
+        (0, "6,410! 24,410! 20,480 24,560 12,560!"),
+        (1, "-24,410! -2,410! -4,520 -22,600 -34,680 -36,742! -52,741! -50,660 -34,560"),
+        (4, "28,126! 58,136 82,152! 78,230 66,320 70,414! 30,430! 48,340 42,240"),
+        (4, "-66,414! -20,428 30,430 70,414! 66,396 20,408 -30,406 -66,394!"),
+        (4, "-30,150! -10,200 -14,280 -26,340! -20,270 -26,210"),
+        (5, "96,180! 112,226 124,288 110,346 84,398 64,416! 58,408! 88,350 104,290"),
+        (6, "-66,300! -88,300! -78,240 -64,190! -84,240 -98,300 -84,356 -62,400! -52,398! -72,356"),
+        (8, "16,-26! 48,-8 60,18 60,44 72,58! 56,62 52,84! 42,80 32,104! 22,96 12,112! 4,80 16,50 24,14"),
     ],
-    lines: &["-4,140 -2,260 0,440", "-62,190 -52,300 -56,430", "62,190 56,300 58,430", "-40,150 -52,176", "40,150 52,176"],
+    lines: &["0,132 2,260 0,400", "-40,140 -46,166", "42,140 50,166", "-54,360 -40,380 -24,388", "2,420 0,470"],
 };
 
 fn stand(canvas: &mut Canvas, who: &Passerby, ground: V2, tall: f32, light: &Light) {
@@ -371,8 +393,8 @@ pub fn meadow_noon(_time: f32, width: usize, height: usize) -> Vec<u8> {
         let top = hill(x + 40.0);
         grass(&mut canvas, area(x - 20.0, top - 2.0, x + 100.0, top + 60.0), [13.0 * s, 26.0 * s], 700, &greens[2..], 0.35, 80 + k);
     }
-    stand(&mut canvas, &MAN_FROM_BEHIND, at(1010.0, 872.0), 272.0 * s, &NOON);
-    stand(&mut canvas, &WOMAN_FROM_BEHIND, at(1145.0, 868.0), 250.0 * s, &NOON);
+    stand(&mut canvas, &MAN_FROM_BEHIND, at(1000.0, 878.0), 330.0 * s, &NOON);
+    stand(&mut canvas, &WOMAN_FROM_BEHIND, at(1150.0, 874.0), 306.0 * s, &NOON);
     grass(&mut canvas, area(-20.0, 862.0, 1940.0, 1000.0), [16.0 * s, 70.0 * s], 9000, &greens, 0.4, 120);
     grass(&mut canvas, area(-20.0, 1000.0, 1940.0, 1130.0), [70.0 * s, 150.0 * s], 3600, &greens, 0.45, 140);
     // Flowers between the blades.
@@ -395,5 +417,88 @@ pub fn meadow_noon(_time: f32, width: usize, height: usize) -> Vec<u8> {
     branch(&mut canvas, &[at(86.0, 420.0), at(230.0, 270.0), at(430.0, 190.0), at(640.0, 210.0)], 44.0 * s, 9.0 * s, &bark, -1.0, 4);
     let crown = Plant { tones: [rgb(0x12402e), rgb(0x1f6238), rgb(0x3f8c3e), rgb(0x7ec04c), rgb(0xd2ee7c)], leaf: 24.0 * s, slim: 0.5, lit: 0.85, droop: 0.4 };
     thicket(&mut canvas, area(-60.0, -80.0, 640.0, 330.0), 130.0 * s, &crown, sun, 91);
-    finish(&canvas, &Grade { bloom: 0.35, bloom_from: 0.85, vignette: 0.14, grain: 0.008, saturation: 1.05, ..Grade::default() }, 0)
+    finish(&canvas, &Grade { bloom: 0.35, bloom_from: 0.85, vignette: 0.14, grain: 0.008, saturation: 0.80, ..Grade::default() }, 0)
+}
+
+/// A fire on the ground, close to the old man. The rest of the forest is blue.
+const FIRESIDE: Light = Light {
+    toward: v3(-0.74, 0.30, 0.60),
+    border: 0.26,
+    key: v3(0.98, 0.70, 0.50),
+    ambient: v3(0.16, 0.15, 0.24),
+    sky: v3(1.10, 0.62, 0.36),
+    rims: [
+        Some(Rim { toward: v2(-1.0, 0.25), width: 2.4, color: v3(1.9, 0.80, 0.26) }),
+        Some(Rim { toward: v2(0.9, -0.6), width: 2.0, color: v3(0.26, 0.42, 0.85) }),
+    ],
+    spill: 0.0,
+};
+
+/// A forest in winter at night. The fire burns outside the picture, below on the left.
+fn winter_forest(width: usize, height: usize) -> Canvas {
+    let s = height as f32 / 1080.0;
+    let at = |x: f32, y: f32| v2(x * s, y * s);
+    let fire = at(260.0, 1010.0);
+    let mut canvas = Canvas::new(width, height);
+    canvas.adjust(|x, y, _| {
+        let c = rgb(0x101b38).lerp(rgb(0x4a6496), smoothstep(80.0 * s, 760.0 * s, y) * lerp(0.7, 1.0, noise2(x / (300.0 * s), y / (200.0 * s), 4)));
+        [c.x, c.y, c.z, 1.0]
+    });
+    // Rows of trunks, from the mist to the dark.
+    let mist = rgb(0x5a6488);
+    for (row, (count, thick, base)) in [(34, 22.0, 760.0), (22, 40.0, 800.0), (11, 84.0, 860.0)].into_iter().enumerate() {
+        let far = [0.72, 0.42, 0.10][row];
+        let tone = |color: V3| color.lerp(mist, far);
+        let bark = Bark { dark: tone(rgb(0x0a0f20)), middle: tone(rgb(0x182138)), lit: tone(rgb(0x5a5a78)) };
+        for i in 0..count {
+            let random = |k: i32| hash(i, k, 200 + row as i32);
+            let x = (i as f32 + random(1)) / count as f32 * 2000.0 - 40.0;
+            let lean = (random(2) - 0.5) * 90.0;
+            let wide = thick * lerp(0.6, 1.3, random(3));
+            branch(&mut canvas, &[at(x, base + 60.0), at(x + lean * 0.3, 480.0), at(x + lean, -40.0)], wide * 1.25 * s, wide * 0.75 * s, &bark, -1.0, i + row as i32 * 50);
+            for k in 0..3 {
+                let (y, side) = (lerp(40.0, 520.0, random(4 + k)), if random(8 + k) > 0.5 { 1.0 } else { -1.0 });
+                let reach = lerp(60.0, 220.0, random(12 + k)) * lerp(0.5, 1.2, thick / 84.0);
+                let from = x + lean * (1.0 - y / 1000.0);
+                branch(&mut canvas, &[at(from, y), at(from + side * reach * 0.5, y - reach * 0.35), at(from + side * reach, y - reach * 0.45)], wide * 0.28 * s, 2.0 * s, &bark, -1.0, i * 7 + k);
+            }
+        }
+        canvas.veil(mist, |_, y| [0.34, 0.24, 0.0][row] * smoothstep(300.0 * s, 800.0 * s, y));
+    }
+    // Snow on the ground, one bank behind the other.
+    for (row, (base, lit, dark)) in [(790.0, rgb(0x6c86b8), rgb(0x3a5088)), (880.0, rgb(0x7f98c6), rgb(0x33487e)), (980.0, rgb(0x6a80b0), rgb(0x22335f))].into_iter().enumerate() {
+        let mut outline: Vec<V2> = (-1..=97).map(|k| k as f32 * 20.0).map(|x| at(x, base - 60.0 * noise2(x / 380.0, 3.0, 90 + row as i32) - 8.0 * noise2(x / 50.0, 6.0, 95 + row as i32))).collect();
+        outline.extend([at(1960.0, 1100.0), at(-40.0, 1100.0)]);
+        canvas.fill_path(&Path::polygon(outline), genga::canvas::Paint::Linear { from: at(0.0, base - 50.0), to: at(0.0, base + 130.0), start: lit, end: dark }, 1.0);
+    }
+    // The fire paints everything near it.
+    canvas.adjust(|x, y, p| {
+        let near = (-(v2(x, y) - fire).length().powi(2) / (760.0 * s).powi(2)).exp();
+        [p[0] * (1.0 + 6.0 * near) + 0.16 * near, p[1] * (1.0 + 2.2 * near) + 0.06 * near, p[2] * (1.0 - 0.25 * near), 1.0]
+    });
+    canvas
+}
+
+pub fn fireside(time: f32, width: usize, height: usize) -> Vec<u8> {
+    let s = height as f32 / 1080.0;
+    let forest = winter_forest(width, height);
+    let mut scene = forest.resized(480, 270);
+    scene.adjust(|_, _, p| [p[0] * 0.5, p[1] * 0.4, p[2] * 0.3, 1.0]);
+    let mut canvas = forest.defocused(1.5 * s);
+    weather::snow(&mut canvas, 380, [1.5, 5.0], 0.8, 3);
+    let (head, chest) = held(0.56, 0.12, 0.05);
+    let acting = Acting {
+        open: 0.70,
+        gaze: v2(-6.0, 4.0),
+        smile: -0.15,
+        brows: v2(0.10, -0.15),
+        lead: 0.4,
+        scene: Some(&scene),
+        costume: Some(&costumes::WINTER_COAT),
+        ..Acting::calm(head, chest)
+    };
+    set(&mut canvas, &Setting { person: &studies::genzo(), light: &FIRESIDE, middle: v2(1180.0, 400.0), zoom: 1.10, air: (rgb(0x3a4468), 0.10) }, &acting);
+    weather::snow(&mut canvas, 34, [5.0, 17.0], 5.0, 9);
+    weather::specks(&mut canvas, time + 2.0, 60, v2(60.0, -150.0), v3(3.2, 1.2, 0.30), 2.6, 7);
+    finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.80, vignette: 0.38, grain: 0.016, contrast: 1.06, saturation: 0.78, ..Grade::default() }, 0)
 }
