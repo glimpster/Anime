@@ -3,7 +3,7 @@
 use genga::brush::{Guide, brow, grown, ink_all, shade, soft, stitches, strays};
 use genga::eye::{self, EyeShape, EyeTone, Glance};
 use genga::canvas::Canvas;
-use genga::hair::{Gloss, HairLook, HairTone, Lock, Wind, draw_locks, on_new_cel};
+use genga::hair::{HairLook, HairTone, Lock, Wind, draw_locks, on_new_cel};
 use genga::math::{Affine, V2, V3, rgb, smoothstep, v2};
 use genga::pen::Pen;
 use genga::raster::{Mask, Nib};
@@ -321,7 +321,7 @@ fn shine(p: V2) -> f32 {
 }
 
 fn look<'a>(colors: &Colors, shine: &'a dyn Fn(V2) -> f32, seed: i32) -> HairLook<'a> {
-    HairLook { tone: colors.hair, gloss: Gloss::Ring, light: v2(-0.86, -0.5), shine, strands: 0.12, line_width: 1.35, shade: 0.5, seed }
+    HairLook { tone: colors.hair, light: v2(-0.86, -0.5), shine, strands: 0.12, line_width: 1.35, shade: 0.5, seed }
 }
 
 fn draw_ponytail(pen: &mut Pen, colors: &Colors, wind: &Wind) {

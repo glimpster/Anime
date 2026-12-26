@@ -53,6 +53,7 @@ pub fn lena_evening(time: f32, width: usize, height: usize) -> Vec<u8> {
         gaze: v2(-4.0, -1.0),
         mouth: 0.0,
         smile: 0.35,
+        lead: 0.3,
         brows: v2(0.0, 0.3),
         wind: Wind { time: time + 0.4, swing: 34.0, push: v2(120.0, -46.0), period: 2.4 },
         scene: Some(&scene),
@@ -77,6 +78,7 @@ pub fn reiji_night(time: f32, width: usize, height: usize) -> Vec<u8> {
         gaze: v2(-5.0, -2.0),
         mouth: 0.0,
         smile: 0.0,
+        lead: 0.3,
         brows: v2(0.25, 0.0),
         wind: Wind::STILL,
         scene: Some(&scene),
@@ -200,6 +202,7 @@ pub fn aoi_leaves(time: f32, width: usize, height: usize) -> Vec<u8> {
         gaze: v2(3.0, 0.0),
         mouth: 0.0,
         smile: 0.42,
+        lead: 0.45,
         brows: v2(0.0, 0.25),
         wind: Wind { time: time + 0.9, swing: 8.0, push: v2(14.0, -6.0), period: 2.4 },
         scene: Some(&scene),
@@ -245,6 +248,7 @@ pub fn ren_evening(time: f32, width: usize, height: usize) -> Vec<u8> {
         gaze: v2(-6.0, -1.0),
         mouth: 0.0,
         smile: 0.10,
+        lead: -0.5,
         brows: v2(0.12, -0.10),
         wind: Wind { time: time + 0.4, swing: 8.0, push: v2(26.0, -8.0), period: 2.4 },
         scene: Some(&scene),
@@ -294,7 +298,7 @@ pub fn shiori_snow(_time: f32, width: usize, height: usize) -> Vec<u8> {
         ..studies::shiori()
     };
     let (head, chest) = held(-0.42, 0.10, 0.08);
-    let acting = Acting { open: 0.72, gaze: v2(5.0, 1.0), smile: 0.16, wind: Wind { time: 0.3, swing: 8.0, push: v2(-24.0, -6.0), period: 2.4 }, scene: Some(&scene), ..Acting::calm(head, chest) };
+    let acting = Acting { open: 0.72, gaze: v2(5.0, 1.0), smile: 0.16, lead: 0.5, wind: Wind { time: 0.3, swing: 8.0, push: v2(-24.0, -6.0), period: 2.4 }, scene: Some(&scene), ..Acting::calm(head, chest) };
     set(&mut canvas, &Setting { person: &person, light: &SNOWLIGHT, middle: v2(880.0, 500.0), zoom: 1.75 }, &acting);
     snowfall(&mut canvas, 46, [6.0, 26.0], 7.0, 9);
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.95, vignette: 0.30, grain: 0.012, ..Grade::default() }, 0)
@@ -322,7 +326,7 @@ pub fn genzo_lamp(_time: f32, width: usize, height: usize) -> Vec<u8> {
         ..studies::genzo()
     };
     let (head, chest) = held(0.46, 0.10, 0.05);
-    let acting = Acting { open: 0.72, gaze: v2(-7.0, 0.0), smile: -0.25, brows: v2(0.35, -0.1), ..Acting::calm(head, chest) };
+    let acting = Acting { open: 0.72, gaze: v2(-7.0, 0.0), smile: -0.25, brows: v2(0.35, -0.1), lead: 0.5, ..Acting::calm(head, chest) };
     set(&mut canvas, &Setting { person: &person, light: &LAMPLIGHT, middle: v2(1060.0, 500.0), zoom: 1.75 }, &acting);
     finish(&canvas, &Grade { bloom: 0.45, bloom_from: 0.95, vignette: 0.48, grain: 0.018, contrast: 1.10, ..Grade::default() }, 0)
 }

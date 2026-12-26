@@ -1,7 +1,7 @@
 //! Drawing habits that all characters share.
 
 use crate::hair::{Lock, Wind};
-use crate::math::{V3, hash, lerp, smoothstep, v2};
+use crate::math::{V2, V3, hash, lerp, smoothstep, v2};
 use crate::pen::Pen;
 use crate::raster::{Mask, Nib, Path, curve, stroke};
 
@@ -113,6 +113,34 @@ pub fn strays(pen: &mut Pen, courses: &[&str], width: f32, color: V3, wind: &Win
     for (i, course) in courses.iter().enumerate() {
         let mask = Lock::new(width, 0.3, 0.4, course).blown(wind, seed + i as i32).mask(pen);
         pen.canvas.fill(&mask, color, 0.9);
+    }
+}
+
+/// Inks the outline of an area. The line swells where the form turns away from the light, as if drawn with a pen.
+pub fn contour(pen: &mut Pen, area: &Mask, width: f32, toward: V3, color: V3) {
+    let width = width * pen.unit() * pen.weight;
+    let from_light = (v2(0.0, 0.55) - v2(toward.x, toward.y)).normalized();
+    for line in area.outlines() {
+        let count = line.len();
+        if count < 8 {
+            continue;
+        }
+        let turn: f32 = (0..count).map(|i| line[i].x * line[(i + 1) % count].y - line[(i + 1) % count].x * line[i].y).sum();
+        let normal = |i: usize| {
+            let reach = 4.min(count / 3);
+            (line[(i + reach) % count] - line[(i + count - reach) % count]).normalized().perpendicular() * -turn.signum()
+        };
+        let edge = |side: f32| -> Vec<V2> {
+            (0..count)
+                .map(|i| {
+                    let out = normal(i);
+                    line[i] + out * (side * 0.5 * width * lerp(0.55, 1.35, smoothstep(-0.8, 0.9, out.dot(from_light))))
+                })
+                .collect()
+        };
+        let (outer, mut inner) = (edge(1.0), edge(-1.0));
+        inner.reverse();
+        pen.canvas.fill_path(&Path { contours: vec![outer, inner] }, color, 1.0);
     }
 }
 

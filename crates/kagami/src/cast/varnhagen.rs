@@ -3,7 +3,7 @@
 use genga::brush::{Hatching, hatch, ink_all, shade, soft, strays};
 use genga::eye::{self, EyeShape, EyeTone, Glance};
 use genga::canvas::Canvas;
-use genga::hair::{Gloss, HairLook, HairTone, Lock, Wind, comb, draw_locks, on_new_cel};
+use genga::hair::{HairLook, HairTone, Lock, Wind, comb, draw_locks, on_new_cel};
 use genga::math::{V2, V3, hash, rgb, smoothstep, v2};
 use genga::pen::Pen;
 use genga::raster::{Mask, Nib, Path, curve};
@@ -387,7 +387,7 @@ fn draw_hair(pen: &mut Pen, colors: &Colors) {
         (22.0, "-64,-186 -40,-262 50,-296 160,-288 248,-232"),
         (18.0, "-98,-178 -92,-238 -20,-288 90,-304 200,-274"),
     ];
-    let look = HairLook { tone: colors.hair, gloss: Gloss::Ring, light: v2(-0.9, -0.42), shine: &shine, strands: 0.24, line_width: 1.25, shade: 0.5, seed: 14 };
+    let look = HairLook { tone: colors.hair, light: v2(-0.9, -0.42), shine: &shine, strands: 0.24, line_width: 1.25, shade: 0.5, seed: 14 };
     let mut locks = Vec::new();
     for (i, (width, spine)) in guides.iter().enumerate() {
         let lock = Lock::new(*width, 0.05, 0.42, spine).lifted(0.35);

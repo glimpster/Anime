@@ -18,12 +18,8 @@ pub struct Lock {
     pub full: f32,
     /// The share of a longer lock that this one covers. It continues the colours of that lock.
     span: [f32; 2],
-    /// The share of its length that is drawn. The rest goes around the head and out of sight.
-    seen: f32,
     /// Shadow that this lock throws on what lies below, 0..1.
     pub lift: f32,
-    /// How strongly the lock shines along its length, 0..1. If empty, the place in the drawing decides.
-    pub gloss: Vec<f32>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -42,24 +38,12 @@ impl HairTone {
         const fn dark(color: V3, by: f32) -> V3 {
             v3(color.x * by, color.y * by * 0.94, color.z * by * 1.12)
         }
-        HairTone { root: dark(color, 0.58), tip: color, shade: dark(color, 0.24), strand: dark(color, 0.32), shine, line: dark(color, 0.07) }
+        HairTone { root: dark(color, 0.70), tip: color, shade: dark(color, 0.34), strand: dark(color, 0.40), shine, line: dark(color, 0.07) }
     }
-}
-
-/// How light shows on hair.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Gloss {
-    /// A ring of many small lights around the head.
-    Ring,
-    /// Long pointed lights that follow the locks.
-    Streaks,
-    /// Flat hair with a few short dashes.
-    Dashes,
 }
 
 pub struct HairLook<'a> {
     pub tone: HairTone,
-    pub gloss: Gloss,
     /// Direction toward the light in drawing units.
     pub light: V2,
     /// How strongly the hair shines at a place of the drawing, 0..1. A band across the head forms the ring of light.
@@ -98,11 +82,11 @@ impl Wind {
 
 impl Lock {
     pub fn new(half_width: f32, root: f32, belly: f32, spine: &str) -> Lock {
-        Lock { spine: curve(spine), half_width, root, belly, full: 1.45, span: [0.0, 1.0], seen: 1.0, lift: 1.0, gloss: Vec::new() }
+        Lock { spine: curve(spine), half_width, root, belly, full: 1.45, span: [0.0, 1.0], lift: 1.0 }
     }
 
     pub fn along(half_width: f32, root: f32, belly: f32, spine: Vec<V2>) -> Lock {
-        Lock { spine, half_width, root, belly, full: 1.45, span: [0.0, 1.0], seen: 1.0, lift: 1.0, gloss: Vec::new() }
+        Lock { spine, half_width, root, belly, full: 1.45, span: [0.0, 1.0], lift: 1.0 }
     }
 
     pub fn lifted(mut self, lift: f32) -> Lock {
@@ -127,23 +111,6 @@ impl Lock {
         self
     }
 
-    /// Keeps the lock from its root up to a share of the length of the longest lock it belongs to.
-    pub fn until(mut self, share: f32) -> Option<Lock> {
-        let [from, to] = self.span;
-        let seen = saturate((share - from) / (to - from));
-        if seen * (to - from) < 0.22 {
-            return None;
-        }
-        let steps = self.spine.len() - 1;
-        self.spine = (0..=steps).map(|k| self.frame(k as f32 / steps as f32 * seen).0).collect();
-        if !self.gloss.is_empty() {
-            self.gloss = (0..=steps).map(|k| self.gloss_at(k as f32 / steps as f32 * seen)).collect();
-        }
-        self.span = [from, lerp(from, to, seen)];
-        self.seen = seen;
-        Some(self)
-    }
-
     fn length(&self) -> f32 {
         self.spine.windows(2).map(|w| (w[1] - w[0]).length()).sum()
     }
@@ -166,13 +133,8 @@ impl Lock {
                         place + normal * (side * fan * self.half_width * lerp(self.root, 1.0, saturate(t / self.belly)) + curl * t * t)
                     })
                     .collect();
-                let gloss = if self.gloss.is_empty() {
-                    Vec::new()
-                } else {
-                    (0..=steps).map(|k| self.gloss_at(lerp(start, end, k as f32 / steps as f32))).collect()
-                };
                 let width = self.half_width / count as f32 * (1.30 + 0.9 * random(4));
-                Lock { spine, half_width: width, root: 0.22, belly: 0.45, full: self.full.min(1.7), span: [start, end], seen: 1.0, lift: self.lift * 0.45, gloss }
+                Lock { spine, half_width: width, root: 0.22, belly: 0.45, full: self.full.min(1.7), span: [start, end], lift: self.lift * 0.45 }
             })
             .collect()
     }
@@ -190,7 +152,6 @@ impl Lock {
     }
 
     fn half_at(&self, t: f32) -> f32 {
-        let t = t * self.seen;
         let shape = if t < self.belly {
             let s = t / self.belly;
             lerp(self.root, 1.0, s * (2.0 - s))
@@ -198,25 +159,13 @@ impl Lock {
             let s = (t - self.belly) / (1.0 - self.belly);
             (1.0 - s.powf(self.full)).max(0.0)
         };
-        // A lock that passes out of sight ends in a point, never in a straight cut.
-        let point = if self.seen < 1.0 { smoothstep(self.seen, self.seen * 0.70, t).sqrt() } else { 1.0 };
-        self.half_width * shape * point
+        self.half_width * shape
     }
 
     /// The point at share `t` of the length and at `side` of the width, -1..1.
     pub fn at(&self, t: f32, side: f32) -> V2 {
         let (place, normal) = self.frame(t);
         place + normal * (side * self.half_at(t))
-    }
-
-    fn shine(&self, look: &HairLook, t: f32, side: f32) -> f32 {
-        if self.gloss.is_empty() { (look.shine)(self.at(t, side)) } else { self.gloss_at(t) }
-    }
-
-    fn gloss_at(&self, t: f32) -> f32 {
-        let place = saturate(t) * (self.gloss.len() - 1) as f32;
-        let i = place as usize;
-        lerp(self.gloss[i], self.gloss[(i + 1).min(self.gloss.len() - 1)], place - i as f32)
     }
 
     fn line(&self, from: f32, to: f32, side: impl Fn(f32) -> f32) -> Vec<V2> {
@@ -286,11 +235,7 @@ impl Lock {
             pen.canvas.fill(&strand, if light { tone.shine } else { tone.strand }, if light { 0.22 } else { 0.7 });
         }
 
-        match look.gloss {
-            Gloss::Ring => self.draw_ring(pen, look, seed, &mask),
-            Gloss::Streaks => self.draw_streaks(pen, look, seed, &mask, away),
-            Gloss::Dashes => self.draw_dash(pen, look, seed, &mask),
-        }
+        self.draw_ring(pen, look, seed, &mask);
 
         for side in [-1.0, 1.0] {
             let weight = if side == away { 1.25 } else { 0.8 };
@@ -309,7 +254,7 @@ impl Lock {
             let side = (i as f32 + 0.5 + (pick(1) - 0.5)) / count as f32 * 2.0 - 1.0;
             let limit = lerp(0.2, 1.1, pick(2));
             let bright: Vec<f32> =
-                (0..=48).map(|k| k as f32 / 48.0).filter(|t| self.shine(look, *t, side) > limit).collect();
+                (0..=48).map(|k| k as f32 / 48.0).filter(|t| (look.shine)(self.at(*t, side)) > limit).collect();
             let (Some(from), Some(to)) = (bright.first(), bright.last()) else { continue };
             if to - from < 0.04 {
                 continue;
@@ -319,44 +264,6 @@ impl Lock {
             let shine = pen.canvas.mask(&stroke(&line, nib)).inside(&mask);
             pen.canvas.fill(&shine, tone.shine, lerp(0.45, 0.95, pick(4)));
         }
-    }
-
-    /// One or two long lights, pointed at both ends, that lean toward the light side of the lock.
-    fn draw_streaks(&self, pen: &mut Pen, look: &HairLook, seed: i32, mask: &Mask, away: f32) {
-        let random = |k: i32| hash(seed, k, look.seed + 91);
-        if self.half_width < 4.0 || random(1) < 0.25 {
-            return;
-        }
-        let count = if self.half_width > 14.0 { 2 } else { 1 };
-        for i in 0..count {
-            let pick = |k: i32| hash(seed * 7 + i, k, look.seed + 92);
-            let from = lerp(0.02, 0.22, pick(1));
-            let to = lerp(0.55, 0.88, pick(2));
-            let middle = -away * lerp(0.05, 0.75, (i as f32 + pick(3)) / count as f32);
-            let half = lerp(0.10, 0.28, pick(4));
-            let shape = self.ribbon(from, to, |t| {
-                let s = (t - from) / (to - from);
-                let swell = (s * std::f32::consts::PI).sin().max(0.0).powf(0.8) * half;
-                (middle - swell, middle + swell)
-            });
-            let light = lerp(0.35, 1.0, self.gloss.iter().copied().fold(0.0, f32::max));
-            pen.canvas.fill(&pen.mask_of(shape).inside(mask), look.tone.shine, light * lerp(0.5, 0.9, pick(5)));
-        }
-    }
-
-    fn draw_dash(&self, pen: &mut Pen, look: &HairLook, seed: i32, mask: &Mask) {
-        let random = |k: i32| hash(seed, k, look.seed + 93);
-        let brightest = (0..self.gloss.len()).max_by(|a, b| self.gloss[*a].total_cmp(&self.gloss[*b]));
-        let Some(place) = brightest.filter(|i| self.gloss[*i] > 0.5) else { return };
-        if random(1) < 0.55 {
-            return;
-        }
-        let at = place as f32 / (self.gloss.len() - 1).max(1) as f32 + (random(2) - 0.5) * 0.10;
-        let long = lerp(0.03, 0.08, random(3));
-        let side = (random(4) - 0.5) * 1.2;
-        let line: Vec<V2> = self.line((at - long).max(0.0), (at + long).min(1.0), |_| side).iter().map(|p| pen.put(*p)).collect();
-        let dash = pen.canvas.mask(&stroke(&line, Nib::tapered(lerp(2.2, 4.2, random(5)) * pen.unit()))).inside(mask);
-        pen.canvas.fill(&dash, look.tone.shine, 0.85);
     }
 }
 

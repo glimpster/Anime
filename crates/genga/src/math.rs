@@ -45,6 +45,9 @@ vector_operators!(V2, x, y);
 vector_operators!(V3, x, y, z);
 
 impl V2 {
+    pub const fn splat(s: f32) -> V2 {
+        V2 { x: s, y: s }
+    }
     #[inline(always)]
     pub fn perpendicular(self) -> V2 {
         v2(-self.y, self.x)

@@ -6,6 +6,7 @@ pub mod figure;
 pub mod form;
 pub mod groom;
 pub mod hair;
+pub mod lips;
 pub mod math;
 pub mod pen;
 pub mod post;

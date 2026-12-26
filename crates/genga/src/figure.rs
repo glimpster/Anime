@@ -1,11 +1,12 @@
 //! Draws a person: forms give the volume, ink and flat colour give the picture.
 
-use crate::brush::{brow, stitches};
+use crate::brush::{brow, contour, stitches};
 use crate::canvas::Canvas;
 use crate::eye::{self, EyeShape, EyeTone, Glance};
-use crate::form::{Form, Relief, Stance};
-use crate::groom::{Tuft, dimmed, groom};
-use crate::hair::{Gloss, HairLook, HairTone, Wind, on_new_cel};
+use crate::form::{Form, Knot, Net, Relief, Stance, flat};
+use crate::groom::{Finish, Gloss, Tuft, groom};
+use crate::hair::{HairTone, Wind, on_new_cel};
+use crate::lips::{self, Mouth, Speech};
 use crate::math::{V2, V3, keys, lerp, smoothstep, v2, v3};
 use crate::pen::Pen;
 use crate::raster::{Mask, Nib, Path, curve, shape, smooth_curve, smooth_shape, stroke};
@@ -27,6 +28,7 @@ pub struct Person {
     pub brow_color: V3,
     pub nose: NoseInk,
     pub mouth: Mouth,
+    pub askew: Askew,
     pub ear: Ear,
     pub skin: SkinTone,
     /// Places on the right half of the face that always lie in shadow, such as the corner between eye and nose. The
@@ -47,6 +49,26 @@ pub struct Person {
     pub chest: Plan,
     pub throat: Throat,
     pub outfit: Outfit,
+}
+
+/// The small differences between the two sides that every real face has. They stay the same in every mood.
+#[derive(Clone, Copy, Debug)]
+pub struct Askew {
+    /// Moves the eye on the right of the picture, in drawing units, and its size compared with the other one.
+    pub eye: V2,
+    pub eye_size: f32,
+    /// How much further its lid hangs down, 0..1.
+    pub lid: f32,
+    /// How much higher the right brow and the right corner of the mouth lie, in drawing units.
+    pub brow: f32,
+    pub mouth: f32,
+    /// How far the tip of the nose and the chin lie to the right of the middle.
+    pub nose: f32,
+    pub chin: f32,
+}
+
+impl Askew {
+    pub const NONE: Askew = Askew { eye: v2(0.0, 0.0), eye_size: 1.0, lid: 0.0, brow: 0.0, mouth: 0.0, nose: 0.0, chin: 0.0 };
 }
 
 /// How the nose is drawn. Its form only gives the outline; the ink and the shadow follow the hand of an artist.
@@ -141,16 +163,6 @@ pub struct Panel {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Mouth {
-    pub y: f32,
-    pub half_width: f32,
-    /// Fullness of the upper and the lower lip.
-    pub lips: [f32; 2],
-    /// How strongly the lips are coloured, 0..1.
-    pub tint: f32,
-}
-
-#[derive(Clone, Copy, Debug)]
 pub struct SkinTone {
     pub lit: V3,
     /// Lit skin that turns away from the light.
@@ -198,6 +210,8 @@ pub struct Acting<'a> {
     /// How far the inner ends of the brows are drawn down (anger) or up (sorrow, negative), and how far the brows are
     /// raised, -1..1.
     pub brows: V2,
+    /// Which side of the face leads the feeling: -1 the left of the picture, 1 the right. Only masks feel evenly.
+    pub lead: f32,
     pub wind: Wind,
     pub scene: Option<&'a Canvas>,
 }
@@ -205,7 +219,7 @@ pub struct Acting<'a> {
 impl Acting<'_> {
     /// Looks ahead without any feeling.
     pub const fn calm(head: Stance, chest: Stance) -> Self {
-        Acting { head, chest, open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.0, brows: v2(0.0, 0.0), wind: Wind::STILL, scene: None }
+        Acting { head, chest, open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.0, brows: v2(0.0, 0.0), lead: 0.0, wind: Wind::STILL, scene: None }
     }
 }
 
@@ -290,10 +304,10 @@ pub const NAPE: V3 = v3(0.0, 90.0, -60.0);
 /// Where the chest turns.
 pub const SPINE: V3 = v3(0.0, 420.0, -90.0);
 
-const HEAD: u8 = 0;
-const NECK: u8 = 1;
-const CHEST: u8 = 2;
-const COLLAR: u8 = 3;
+const HEAD: u16 = 0;
+const NECK: u16 = 1;
+const CHEST: u16 = 2;
+const COLLAR: u16 = 3;
 
 /// Draws the person on a cel of its own, lights its edges and lays it on the canvas.
 pub fn draw(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
@@ -323,22 +337,10 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         ..*person
     };
     let unit = pen.unit();
-    let head = Sculpt::new(&person.head).with_open_jaw(person.mouth.y, 13.0 * acting.mouth);
+    let head = Sculpt::new(&person.head).with_open_jaw(person.mouth.y, 13.0 * acting.mouth).leaning(person.askew.nose, person.askew.chin);
     let neck = Sculpt::new(&person.neck);
     let stance = acting.head;
     let toward = light.toward.normalized();
-    let hair = groom(person.hair, &head, &stance, &acting.wind, toward);
-    let look = HairLook {
-        tone: person.hair_tone,
-        gloss: person.gloss,
-        light: v2(toward.x, toward.y),
-        shine: &|_| 0.0,
-        strands: if person.gloss == Gloss::Ring { 0.13 } else { 0.028 },
-        line_width: 1.3,
-        shade: 0.5,
-        seed: 7,
-    };
-
     // The volume of the hairstyle closes the gaps between the locks.
     let mut volume = Relief::new(pen.canvas.width, pen.canvas.height, pen.place);
     volume.add(HEAD, &Shell { head: &head, gaps: person.volume }, &stance);
@@ -349,13 +351,7 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         })
     };
     // Behind the ears the hair hangs a little lower than its roots.
-    let (scalp, volume) = (covered(&|_| 0.0), covered(&|angle| lerp(-30.0, 12.0, smoothstep(95.0, 130.0, angle))));
-
-    let back = on_new_cel(pen, |pen| {
-        pen.canvas.fill(&volume, dimmed(&person.hair_tone, 0.0).root, 1.0);
-        hair.draw(pen, &look, true);
-    });
-    pen.canvas.over(&back, 1.0);
+    let (scalp, volume) = (covered(&|_| 0.0), covered(&|angle| lerp(-10.0, 12.0, smoothstep(95.0, 130.0, angle))));
 
     let chest = Sculpt::new(&person.chest);
     let mix = |a: f32, b: f32| lerp(b, a, 0.45);
@@ -374,7 +370,16 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         let gap = if collar.opening.is_empty() { Path::polygon(Vec::new()) } else { shape(collar.opening) };
         relief.add(COLLAR, &Open { form, gap }, &between);
     }
-    let dark = relief.above(|spot| light.border - spot.normal.dot(toward)).joined(&relief.cast(toward, 170.0));
+    let finish = Finish { tone: person.hair_tone, gloss: person.gloss, toward, border: light.border + 0.14 };
+    let ears = ears(pen, person, &head, &stance);
+    let hair = groom(person.hair, &head, &stance, &acting.wind, pen, &[&relief, &ears]);
+    let back = on_new_cel(pen, |pen| {
+        pen.canvas.fill(&volume, person.hair_tone.shade.lerp(person.hair_tone.line, 0.25), 1.0);
+        hair.draw_behind(pen, &finish);
+    });
+    pen.canvas.over(&back, 1.0);
+
+    let dark = relief.above(|spot| light.border - spot.normal.dot(toward)).joined(&relief.cast(toward, 170.0, 7.0));
     let dark = dark.calmed(&relief.mask(|_| 1.0), 1.5 * unit);
 
     for side in [-1.0, 1.0] {
@@ -417,11 +422,13 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     let front = on_new_cel(pen, |pen| {
         // Beside the skull the hair behind it stays in view.
         let near = skin.softened(6.0 * unit).scaled(8.0);
-        pen.canvas.fill(&scalp.inside(&near), dimmed(&person.hair_tone, 0.85).root, 1.0);
-        hair.draw(pen, &look, false);
+        pen.canvas.fill(&scalp.inside(&near), person.hair_tone.shade, 1.0);
+        hair.draw(pen, &finish);
     });
     let fall = v2(-toward.x, -toward.y).normalized() * lerp(9.0, 17.0, 1.0 - toward.z.max(0.0));
-    let shadow = front.cast((fall + v2(0.0, 4.0)) * unit).calmed(&skin, 0.5 * unit);
+    // Hair lies flat on the skin where it grows. It throws a shadow only further on.
+    let near = hair.roots().shifted((fall + v2(0.0, 4.0)) * unit).softened(5.0 * unit).scaled(5.0);
+    let shadow = front.cast((fall + v2(0.0, 4.0)) * unit).outside(&near).calmed(&skin, 1.3 * unit);
     let darker = person.skin.shade / person.skin.lit.max(V3::splat(1e-3));
     pen.canvas.multiply(&shadow, darker, 0.9);
     // Wet eyes stay brighter than the skin around them, also in the shadow of the hair.
@@ -443,7 +450,7 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     }
 }
 
-fn draw_skin(pen: &mut Pen, person: &Person, head: &Sculpt, relief: &Relief, dark: &Mask, toward: V3, parts: &[u8]) {
+fn draw_skin(pen: &mut Pen, person: &Person, head: &Sculpt, relief: &Relief, dark: &Mask, toward: V3, parts: &[u16]) {
     let tone = &person.skin;
     let unit = pen.unit();
     let skin = relief.mask(|spot| parts.contains(&spot.part) as u8 as f32);
@@ -469,34 +476,6 @@ fn draw_skin(pen: &mut Pen, person: &Person, head: &Sculpt, relief: &Relief, dar
         ink.cut(&sinking);
     }
     pen.canvas.over(&ink, 1.0);
-}
-
-/// Inks the outline of an area. The line swells where the form turns away from the light, as if drawn with a pen.
-fn contour(pen: &mut Pen, area: &Mask, width: f32, toward: V3, color: V3) {
-    let width = width * pen.unit() * pen.weight;
-    let from_light = (v2(0.0, 0.55) - v2(toward.x, toward.y)).normalized();
-    for line in area.outlines() {
-        let count = line.len();
-        if count < 8 {
-            continue;
-        }
-        let turn: f32 = (0..count).map(|i| line[i].x * line[(i + 1) % count].y - line[(i + 1) % count].x * line[i].y).sum();
-        let normal = |i: usize| {
-            let reach = 4.min(count / 3);
-            (line[(i + reach) % count] - line[(i + count - reach) % count]).normalized().perpendicular() * -turn.signum()
-        };
-        let edge = |side: f32| -> Vec<V2> {
-            (0..count)
-                .map(|i| {
-                    let out = normal(i);
-                    line[i] + out * (side * 0.5 * width * lerp(0.55, 1.35, smoothstep(-0.8, 0.9, out.dot(from_light))))
-                })
-                .collect()
-        };
-        let (outer, mut inner) = (edge(1.0), edge(-1.0));
-        inner.reverse();
-        pen.canvas.fill_path(&Path { contours: vec![outer, inner] }, color, 1.0);
-    }
 }
 
 /// Fills a piece of cloth and its shadow.
@@ -614,13 +593,35 @@ fn draw_collar(pen: &mut Pen, form: &Sculpt, collar: &Collar, stance: &Stance, r
     contour(pen, &area, 2.2, toward, cloth.line);
 }
 
-fn draw_ear(pen: &mut Pen, person: &Person, head: &Sculpt, stance: &Stance, side: f32, toward: V3) {
-    let Ear { depth, top, bottom } = person.ear;
+/// The drawing of an ear in space. The ear leans back a little.
+fn ear_place<'a>(ear: &Ear, head: &Sculpt, stance: &'a Stance, side: f32) -> impl Fn(V2) -> V3 + 'a {
+    let Ear { depth, top, bottom } = *ear;
     let size = (bottom - top) / 102.0;
     let root = head.beside(lerp(top, bottom, 0.5), depth) * v3(side, 1.0, 1.0) - v3(side * 3.0, 0.0, 0.0);
     let along = v3(side * 0.52, 0.0, -0.85);
-    // The ear leans back a little.
-    let place = |p: V2| stance.see(root + along * ((p.x - (p.y - 9.0) * 0.12) * size) + v3(0.0, (p.y - 9.0) * size, 0.0));
+    move |p| stance.apply(root + along * ((p.x - (p.y - 9.0) * 0.12) * size) + v3(0.0, (p.y - 9.0) * size, 0.0))
+}
+
+/// Both ears as forms, so that hair can lie behind them.
+fn ears(pen: &Pen, person: &Person, head: &Sculpt, stance: &Stance) -> Relief {
+    // The left and right edge of the drawing at some heights.
+    const EDGES: [[f32; 3]; 8] =
+        [[-42.0, 22.0, 32.0], [-34.0, 8.0, 43.0], [-20.0, -3.0, 48.0], [-6.0, -8.0, 49.0], [10.0, -8.0, 46.0], [28.0, -7.0, 37.0], [46.0, -4.0, 29.0], [60.0, 6.0, 15.0]];
+    let nets = [-1.0, 1.0].map(|side| {
+        let place = ear_place(&person.ear, head, stance, side);
+        let knot = |x: f32, y: f32| Knot { at: place(v2(x, y)), normal: v3(0.0, 0.0, 1.0), facing: 1.0, across: 0.0, along: 0.0 };
+        Net { columns: 2, knots: EDGES.iter().flat_map(|[y, left, right]| [knot(*left, *y), knot(*right, *y)]).collect() }
+    });
+    let mut relief = Relief::around(&nets, pen.canvas.width, pen.canvas.height, pen.place);
+    for net in &nets {
+        relief.add_net(HEAD, net, false, &[]);
+    }
+    relief
+}
+
+fn draw_ear(pen: &mut Pen, person: &Person, head: &Sculpt, stance: &Stance, side: f32, toward: V3) {
+    let form = ear_place(&person.ear, head, stance, side);
+    let place = |p: V2| flat(form(p));
     let normal = stance.rotate(v3(side * 0.85, 0.0, 0.52));
     let tone = &person.skin;
     let lit = normal.dot(toward) > 0.15;
@@ -693,7 +694,10 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
     }
 
     if faces_us(v2(0.0, person.mouth.y)) {
-        draw_mouth(&mut pen.with_bend(&chart), person, acting);
+        let smile = [-1.0, 1.0].map(|side| acting.smile * (1.0 + 0.55 * side * acting.lead));
+        let speech = Speech { open: acting.mouth, smile, tilt: person.askew.mouth };
+        let mouth = lips::draw(&pen.with_bend(&chart), &person.mouth, &speech, tone, dark, toward.x.signum());
+        pen.canvas.over(&mouth, 1.0);
         if let Some(nose) = &person.head.nose {
             draw_nose(&mut pen.with_bend(&chart), person, nose, stance, skin, toward);
         }
@@ -701,13 +705,15 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
 
     let mut eyes = Vec::new();
     for side in [-1.0, 1.0] {
-        let at = v2(person.eye_at.x * side, person.eye_at.y);
+        let askew = if side > 0.0 { person.askew } else { Askew::NONE };
+        let at = v2(person.eye_at.x * side, person.eye_at.y) + askew.eye;
         if !faces_us(at) {
             continue;
         }
-        let EyeFrame { middle, across, down, back } = eye_frame(head, stance, at, person.eye_size);
+        let size = person.eye_size * askew.eye_size;
+        let EyeFrame { middle, across, down, back } = eye_frame(head, stance, at, size);
         let local = |p: V2| {
-            let p = p * person.eye_size;
+            let p = p * size;
             let round = chart(v2(at.x + p.x * side, at.y + p.y)) + back;
             round.lerp(middle + across * (p.x * side) + down * p.y, 0.85)
         };
@@ -715,10 +721,11 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
             let mut pen = pen.with_bend(&local);
             let blush = pen.mask_of(Path::ellipse(v2(8.0, 62.0), 36.0, 14.0)).softened(11.0 * unit).inside(skin).outside(dark);
             pen.canvas.fill(&blush, tone.blush, 0.12);
-            let glance = Glance { open: acting.open, gaze: v2(acting.gaze.x * side, acting.gaze.y), scene: acting.scene, side, joy: smoothstep(0.35, 1.0, acting.smile) };
+            let open = acting.open * (1.0 - askew.lid) * (1.0 + 0.10 * side * acting.lead);
+            let glance = Glance { open, gaze: v2(acting.gaze.x * side, acting.gaze.y), scene: acting.scene, side, joy: smoothstep(0.35, 1.0, acting.smile) };
             eye::draw(&mut pen, &person.eye, &person.eye_tone, glance);
             let Acting { brows, .. } = acting;
-            let moved = |p: V2| local(p + v2(-6.0 * brows.x, 13.0 * brows.x) * smoothstep(20.0, -50.0, p.x) - v2(0.0, 10.0 * brows.y));
+            let moved = |p: V2| local(p + v2(-6.0 * brows.x, 13.0 * brows.x) * smoothstep(20.0, -50.0, p.x) - v2(0.0, 10.0 * brows.y + 4.5 * side * acting.lead + askew.brow));
             let pen = pen.with_bend(&moved);
             let mut hairs = on_new_cel(&pen, |pen| brow(pen, person.brow, person.brow_width, person.brow_color, 31));
             hairs.keep(skin);
@@ -817,68 +824,4 @@ fn draw_glasses(pen: &mut Pen, glasses: &Glasses, eye_at: V2, head: &Sculpt, sta
     let bridge = smooth_curve(&[left, left.lerp(right, 0.5) - v2(0.0, 5.0), right]);
     let bridge: Vec<V2> = bridge.into_iter().map(place).collect();
     pen.canvas.ink(&bridge, nib, glasses.color, 1.0);
-}
-
-fn draw_mouth(pen: &mut Pen, person: &Person, acting: &Acting) {
-    let tone = &person.skin;
-    let unit = pen.unit();
-    let Mouth { y, half_width, lips: [upper, lower], tint } = person.mouth;
-    let joy = acting.smile.max(0.0);
-    // Without a smile or anger the open mouth becomes round: narrower, with an arched upper lip.
-    let round = acting.mouth * (1.0 - joy) * smoothstep(-0.35, 0.0, acting.smile);
-    let half = half_width * (1.0 + 0.22 * joy - 0.10 * acting.mouth - 0.20 * round);
-    let low = acting.mouth * lerp(23.0, 21.0, joy);
-    let arch = 4.5 * round;
-    let corner = y - acting.smile * 6.5 + low * (0.10 + 0.25 * round);
-    // The line between the lips dips under the middle of the upper lip. A smile pulls it tight.
-    let dip = lerp(1.1, 0.2, joy) + 1.5 * joy - 1.2 * round;
-    let line = || {
-        let at = |x: f32, down: f32| v2(half * x, y + down - arch * (1.0 - x * x));
-        smooth_curve(&[v2(-half, corner), at(-0.55, 0.9 * joy - 0.3), at(-0.24, -0.3 + joy), at(0.0, dip), at(0.24, -0.3 + joy), at(0.55, 0.9 * joy - 0.3), v2(half, corner)])
-    };
-    let wide = lerp(0.62, 0.74, round);
-    let floor = |reach: f32| {
-        smooth_curve(&[v2(half * 0.94, corner + 0.5), v2(half * wide, y + reach * 0.78), v2(0.0, y + reach), v2(-half * wide, y + reach * 0.78), v2(-half * 0.94, corner + 0.5)])
-    };
-
-    let bow = smooth_curve(&[
-        v2(half * 0.92, corner - 0.4),
-        v2(half * 0.30, y - upper - arch),
-        v2(0.0, y - upper * 0.72 - arch),
-        v2(-half * 0.30, y - upper - arch),
-        v2(-half * 0.92, corner - 0.4),
-    ]);
-    let lip = pen.mask_of(Path::polygon(line().into_iter().chain(bow).collect()));
-    pen.canvas.fill(&lip.softened(0.3 * unit), tone.lip, 0.95 * tint);
-    let under = smooth_curve(&[v2(-half * 0.80, y + low), v2(-half * 0.42, y + low + lower * 0.86), v2(0.0, y + low + lower), v2(half * 0.42, y + low + lower * 0.86), v2(half * 0.80, y + low)]);
-    let under = pen.mask_of(Path::polygon(under));
-    pen.canvas.fill(&under.softened(lerp(1.4, 0.3, tint) * unit), tone.lip, 0.75 * tint);
-
-    if acting.mouth > 0.02 {
-        let inside = pen.mask_of(Path::polygon(line().into_iter().chain(floor(low)).collect()));
-        pen.canvas.fill(&inside, tone.deep * 0.42, 1.0);
-        let tongue = pen.mask_of(Path::ellipse(v2(0.0, y + low * 1.12), half * 0.58, low * 0.46)).inside(&inside);
-        pen.canvas.fill(&tongue, tone.lip, 0.85);
-        let edge = y - arch + 2.4 + low * lerp(0.10, 0.20, joy);
-        let teeth = smooth_curve(&[v2(half * 0.78, corner + 0.5), v2(half * 0.45, edge), v2(0.0, edge + 0.8), v2(-half * 0.45, edge), v2(-half * 0.78, corner + 0.5)]);
-        let teeth = pen.mask_of(Path::polygon(line().into_iter().chain(teeth).collect())).inside(&inside);
-        pen.canvas.fill(&teeth, tone.lit.lerp(V3::splat(1.0), 0.75) * 0.96, 1.0);
-        pen.ink_points(&floor(low), Nib::new(1.7, 0.35, 0.35), tone.line);
-    }
-
-    let gleam = pen.mask_of(Path::ellipse(v2(-half * 0.12, y + low + lower * 0.50), half * 0.20, lower * 0.13)).softened(0.7 * unit);
-    pen.canvas.fill(&gleam, V3::splat(1.0), 0.55 * tint);
-    pen.ink_points(&line(), Nib::new(2.3 + 0.9 * acting.mouth, 0.35, 0.35), tone.line);
-    // A smile presses the corners into the cheeks.
-    if joy > 0.15 {
-        for side in [-1.0, 1.0] {
-            let sunk = v2(side * (half + 0.8), corner);
-            let tick = [sunk + v2(side * 0.6, -2.4 * joy), sunk + v2(side * 1.6, 0.2), sunk + v2(side * 0.8, 2.6 * joy)];
-            pen.ink_points(&smooth_curve(&tick), Nib::tapered(1.5 * smoothstep(0.15, 0.5, joy)), tone.line.lerp(tone.shade, 0.3));
-        }
-    }
-    let shade = y + low + lower;
-    let hollow = [v2(-half * 0.44, shade + 2.6), v2(0.0, shade + 1.2), v2(half * 0.44, shade + 2.6), v2(half * 0.20, shade + 5.0), v2(-half * 0.20, shade + 5.0)];
-    let hollow = pen.mask_of(smooth_shape(&hollow));
-    pen.canvas.fill(&hollow, tone.shade, 0.9);
 }

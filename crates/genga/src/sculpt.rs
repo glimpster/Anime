@@ -146,6 +146,8 @@ pub struct Sculpt {
     hills: &'static [Hill],
     /// Height where the open jaw begins, and how far the chin sinks.
     jaw: [f32; 2],
+    /// How far the tip of the nose and the chin lie to the right of the middle.
+    lean: [f32; 2],
 }
 
 impl Sculpt {
@@ -182,6 +184,7 @@ impl Sculpt {
             nose: plan.nose,
             hills: plan.hills,
             jaw: [bottom, 0.0],
+            lean: [0.0, 0.0],
         }
     }
 
@@ -191,9 +194,18 @@ impl Sculpt {
         Sculpt { jaw: [mouth, drop], ..self }
     }
 
-    fn sunk(&self, p: V3) -> V3 {
-        let [mouth, drop] = self.jaw;
-        p + v3(0.0, drop, -0.35 * drop) * (smoothstep(mouth, lerp(mouth, self.bottom, 0.5), p.y) * smoothstep(-30.0, 75.0, p.z))
+    /// Bends the lower face a little to one side: no nose is quite straight, and no chin lies exactly in the middle.
+    pub fn leaning(self, nose: f32, chin: f32) -> Sculpt {
+        Sculpt { lean: [nose, chin], ..self }
+    }
+
+    /// The point after the jaw has opened and the face has been bent.
+    fn settled(&self, p: V3) -> V3 {
+        let ([mouth, drop], [nose, chin]) = (self.jaw, self.lean);
+        let tip = self.nose.map_or(0.0, |nose| nose.tip);
+        let bend = lerp(nose * smoothstep(-20.0, tip, p.y), chin, smoothstep(tip, self.bottom, p.y));
+        let sunk = v3(0.0, drop, -0.35 * drop) * smoothstep(mouth, lerp(mouth, self.bottom, 0.5), p.y);
+        p + (v3(bend, 0.0, 0.0) + sunk) * smoothstep(-30.0, 75.0, p.z)
     }
 
     /// The point at an angle around the upright axis and at a height, without nose and hills, pushed outward by `gap`.
@@ -362,10 +374,10 @@ const BACK: f32 = 2.05;
 impl Form for Sculpt {
     fn surface(&self, around: f32, height: f32) -> V3 {
         let p = self.with_hills(self.smooth_surface(around, height), around, height, |_| true);
-        self.sunk(p + v3(0.0, 0.0, self.nose_at(v2(p.x, p.y)) * smoothstep(-0.35, 0.1, around.cos())))
+        self.settled(p + v3(0.0, 0.0, self.nose_at(v2(p.x, p.y)) * smoothstep(-0.35, 0.1, around.cos())))
     }
 
     fn lit_surface(&self, around: f32, height: f32) -> V3 {
-        self.sunk(self.with_hills(self.section(around, height, &self.lit_front), around, height, |hill| hill.shaded))
+        self.settled(self.with_hills(self.section(around, height, &self.lit_front), around, height, |hill| hill.shaded))
     }
 }

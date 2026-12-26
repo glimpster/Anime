@@ -3,7 +3,7 @@
 use genga::brush::{Guide, Hatching, brow, grown, hatch, ink_all, shade, soft, strays};
 use genga::eye::{self, EyeShape, EyeTone, Glance};
 use genga::canvas::Canvas;
-use genga::hair::{Gloss, HairLook, HairTone, Wind, draw_locks, on_new_cel};
+use genga::hair::{HairLook, HairTone, Wind, draw_locks, on_new_cel};
 use genga::math::{V2, V3, rgb, saturate, smoothstep, v2, v3};
 use genga::pen::Pen;
 use genga::raster::{Mask, Nib};
@@ -288,7 +288,7 @@ fn shine(p: V2) -> f32 {
 }
 
 fn look<'a>(colors: &Colors, seed: i32) -> HairLook<'a> {
-    HairLook { tone: colors.hair, gloss: Gloss::Ring, light: v2(-0.9, -0.42), shine: &shine, strands: 0.17, line_width: 1.4, shade: 0.55, seed }
+    HairLook { tone: colors.hair, light: v2(-0.9, -0.42), shine: &shine, strands: 0.17, line_width: 1.4, shade: 0.55, seed }
 }
 
 fn draw_back_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {

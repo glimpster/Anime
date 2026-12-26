@@ -81,13 +81,37 @@ pub struct Spot {
     pub around: f32,
     pub height: f32,
     /// Number of the form.
-    pub part: u8,
+    pub part: u16,
 }
 
-const EMPTY: Spot = Spot { depth: f32::MIN, normal: v3(0.0, 0.0, 1.0), around: 0.0, height: 0.0, part: u8::MAX };
+const NOTHING: u16 = u16::MAX;
+const EMPTY: Spot = Spot { depth: f32::MIN, normal: v3(0.0, 0.0, 1.0), around: 0.0, height: 0.0, part: NOTHING };
+
+/// A piece of surface given by its points, row by row, such as a lock of hair.
+pub struct Net {
+    /// Number of points in one row.
+    pub columns: usize,
+    pub knots: Vec<Knot>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Knot {
+    /// Turned with the figure.
+    pub at: V3,
+    /// The direction in which the light finds the surface.
+    pub normal: V3,
+    /// Whether the outer side shows, from -1 to 1.
+    pub facing: f32,
+    /// Place across and along the net.
+    pub across: f32,
+    pub along: f32,
+}
 
 /// All forms of a figure as the viewer sees them.
 pub struct Relief {
+    /// The first pixel of the picture that the relief covers.
+    x: i32,
+    y: i32,
     width: usize,
     height: usize,
     spots: Vec<Spot>,
@@ -103,14 +127,63 @@ impl Relief {
     /// `place` maps drawing units to pixels of a picture of the given size.
     pub fn new(width: usize, height: usize, place: Affine) -> Relief {
         let (width, height) = (width * FINE, height * FINE);
-        Relief { width, height, spots: vec![EMPTY; width * height], place }
+        Relief { x: 0, y: 0, width, height, spots: vec![EMPTY; width * height], place }
+    }
+
+    /// A relief that covers only the part of the picture in which the nets lie.
+    pub fn around(nets: &[Net], width: usize, height: usize, place: Affine) -> Relief {
+        let (mut low, mut high) = (V2::splat(f32::MAX), V2::splat(f32::MIN));
+        for knot in nets.iter().flat_map(|net| &net.knots) {
+            let p = place.apply(flat(knot.at));
+            (low, high) = (v2(low.x.min(p.x), low.y.min(p.y)), v2(high.x.max(p.x), high.y.max(p.y)));
+        }
+        let first = |low: f32, limit: usize| (low - 2.0).clamp(0.0, limit as f32) as usize;
+        let last = |high: f32, limit: usize| (high + 3.0).clamp(0.0, limit as f32) as usize;
+        let (x, y) = (first(low.x, width), first(low.y, height));
+        let (wide, tall) = (last(high.x, width).saturating_sub(x), last(high.y, height).saturating_sub(y));
+        let place = place.then(Affine::translate(-(x as f32), -(y as f32)));
+        Relief { x: x as i32, y: y as i32, ..Relief::new(wide, tall, place) }
+    }
+
+    /// Adds the sides of a net that face the viewer, or with `inner` those that face away. What lies behind one of the
+    /// `bodies` stays out.
+    pub fn add_net(&mut self, part: u16, net: &Net, inner: bool, bodies: &[&Relief]) {
+        let corners: Vec<Corner> = net
+            .knots
+            .iter()
+            .map(|knot| Corner {
+                at: self.place.apply(flat(knot.at)) * FINE as f32,
+                spot: Spot { depth: knot.at.z, normal: knot.normal, around: knot.across, height: knot.along, part },
+            })
+            .collect();
+        let (left, top) = (self.x * FINE as i32, self.y * FINE as i32);
+        let in_front = |x: usize, y: usize, spot: &Spot| {
+            bodies.iter().all(|body| {
+                let (x, y) = (x as i32 + left - body.x * FINE as i32, y as i32 + top - body.y * FINE as i32);
+                let beside = x < 0 || y < 0 || x >= body.width as i32 || y >= body.height as i32;
+                beside || spot.depth > body.spots[y as usize * body.width + x as usize].depth - 6.0
+            })
+        };
+        let rows = net.knots.len() / net.columns;
+        for row in 0..rows.saturating_sub(1) {
+            for column in 0..net.columns - 1 {
+                let first = row * net.columns + column;
+                let ring = [first, first + 1, first + net.columns + 1, first + net.columns];
+                if (ring.iter().map(|i| net.knots[*i].facing).sum::<f32>() <= 0.0) != inner {
+                    continue;
+                }
+                let [a, b, c, d] = ring.map(|i| &corners[i]);
+                self.triangle(&in_front, a, b, c);
+                self.triangle(&in_front, a, c, d);
+            }
+        }
     }
 
     fn unit(&self) -> f32 {
         self.place.mean_scale() * FINE as f32
     }
 
-    pub fn add(&mut self, part: u8, form: &dyn Form, stance: &Stance) {
+    pub fn add(&mut self, part: u16, form: &dyn Form, stance: &Stance) {
         let net = |surface: &(dyn Fn(f32, f32) -> V3 + Sync)| -> Vec<V3> {
             (0..(ROWS + 1) * (COLUMNS + 1))
                 .into_par_iter()
@@ -146,17 +219,18 @@ impl Relief {
                 })
             })
             .collect();
+        let has = |_: usize, _: usize, spot: &Spot| form.has(spot.around, spot.height);
         for row in 0..ROWS {
             for column in 0..COLUMNS {
                 let first = row * (COLUMNS + 1) + column;
                 let (a, b, c, d) = (&corners[first], &corners[first + 1], &corners[first + COLUMNS + 2], &corners[first + COLUMNS + 1]);
-                self.triangle(form, a, b, c);
-                self.triangle(form, a, c, d);
+                self.triangle(&has, a, b, c);
+                self.triangle(&has, a, c, d);
             }
         }
     }
 
-    fn triangle(&mut self, form: &dyn Form, a: &Corner, b: &Corner, c: &Corner) {
+    fn triangle(&mut self, has: &dyn Fn(usize, usize, &Spot) -> bool, a: &Corner, b: &Corner, c: &Corner) {
         let area = (b.at.x - a.at.x) * (c.at.y - a.at.y) - (b.at.y - a.at.y) * (c.at.x - a.at.x);
         if area.abs() < 1e-6 {
             return;
@@ -176,10 +250,13 @@ impl Relief {
                 let depth = a.spot.depth * wa + b.spot.depth * wb + c.spot.depth * wc;
                 let around = a.spot.around * wa + b.spot.around * wb + c.spot.around * wc;
                 let height = a.spot.height * wa + b.spot.height * wb + c.spot.height * wc;
-                let spot = &mut self.spots[y * self.width + x];
-                if depth > spot.depth && form.has(around, height) {
-                    let normal = (a.spot.normal * wa + b.spot.normal * wb + c.spot.normal * wc).normalized();
-                    *spot = Spot { depth, normal, around, height, part: a.spot.part };
+                if depth <= self.spots[y * self.width + x].depth {
+                    continue;
+                }
+                let normal = (a.spot.normal * wa + b.spot.normal * wb + c.spot.normal * wc).normalized();
+                let spot = Spot { depth, normal, around, height, part: a.spot.part };
+                if has(x, y, &spot) {
+                    self.spots[y * self.width + x] = spot;
                 }
             }
         }
@@ -192,8 +269,8 @@ impl Relief {
     }
 
     fn coarse(&self, fine: &Mask) -> Mask {
-        Mask::from_function(0, 0, self.width / FINE, self.height / FINE, |x, y| {
-            let (x, y) = (x * FINE as i32, y * FINE as i32);
+        Mask::from_function(self.x, self.y, self.width / FINE, self.height / FINE, |x, y| {
+            let (x, y) = ((x - self.x) * FINE as i32, (y - self.y) * FINE as i32);
             let sum: f32 = (0..FINE as i32).flat_map(|j| (0..FINE as i32).map(move |i| fine.at(x + i, y + j))).sum();
             sum / (FINE * FINE) as f32
         })
@@ -203,24 +280,27 @@ impl Relief {
     pub fn mask(&self, value: impl Fn(&Spot) -> f32 + Sync) -> Mask {
         let fine = self.fine_mask(|x, y| {
             let spot = &self.spots[y * self.width + x];
-            if spot.part == u8::MAX { 0.0 } else { value(spot) }
+            if spot.part == NOTHING { 0.0 } else { value(spot) }
         });
         self.coarse(&fine)
     }
 
-    pub fn part(&self, part: u8) -> Mask {
+    pub fn part(&self, part: u16) -> Mask {
         self.mask(|spot| (spot.part == part) as u8 as f32)
     }
 
     /// The area where a signed value on the surface is above zero, with a smooth border.
     pub fn above(&self, value: impl Fn(&Spot) -> f32 + Sync) -> Mask {
-        let at = |x: usize, y: usize| value(&self.spots[y.min(self.height - 1) * self.width + x.min(self.width - 1)]);
         let fine = self.fine_mask(|x, y| {
             let spot = &self.spots[y * self.width + x];
-            if spot.part == u8::MAX {
+            if spot.part == NOTHING {
                 return 0.0;
             }
             let here = value(spot);
+            let at = |x: usize, y: usize| {
+                let beside = &self.spots[y.min(self.height - 1) * self.width + x.min(self.width - 1)];
+                if beside.part == NOTHING { here } else { value(beside) }
+            };
             let slope = (at(x + 1, y) - here).abs().max((at(x, y + 1) - here).abs()).clamp(1e-4, 0.2);
             saturate(here / slope * 0.5 + 0.5)
         });
@@ -228,14 +308,14 @@ impl Relief {
     }
 
     /// The area that the forms themselves keep in the dark. `toward` points to the light, `reach` is the length of
-    /// the longest shadow in drawing units.
-    pub fn cast(&self, toward: V3, reach: f32) -> Mask {
+    /// the longest shadow in drawing units. Forms that rise less than `least` throw none.
+    pub fn cast(&self, toward: V3, reach: f32, least: f32) -> Mask {
         const STEP: f32 = 2.5;
         let toward = toward.normalized();
         let step = v2(toward.x, toward.y) * (STEP * self.unit());
         let hidden = self.fine_mask(|x, y| {
             let spot = &self.spots[y * self.width + x];
-            if spot.part == u8::MAX || spot.normal.dot(toward) <= 0.0 {
+            if spot.part == NOTHING || spot.normal.dot(toward) <= 0.0 {
                 return 0.0;
             }
             for k in 2..(reach / STEP) as i32 {
@@ -245,7 +325,7 @@ impl Relief {
                 }
                 let depth = spot.depth + toward.z * STEP * k as f32;
                 let between = self.spots[py as usize * self.width + px as usize].depth - depth;
-                if between > 2.0 && between < 90.0 {
+                if between > least && between < 90.0 {
                     return 1.0;
                 }
             }
@@ -258,7 +338,7 @@ impl Relief {
 
     /// Lines where one place of a form hides another place of the same form, such as the ridge of a turned nose.
     /// The line fades where the two places meet, like a lifted pen.
-    pub fn folds(&self, part: u8, width: f32) -> Mask {
+    pub fn folds(&self, part: u16, width: f32) -> Mask {
         let step = 1.0 / self.unit();
         // A surface seen edge-on also falls off quickly. Only a larger difference than its slope explains is a fold.
         let slope = |spot: &Spot| (1.0 / spot.normal.z.max(0.06).powi(2) - 1.0).sqrt() * step;
@@ -281,10 +361,10 @@ impl Relief {
 
     /// The spot under a pixel of the picture.
     pub fn at(&self, x: f32, y: f32) -> Option<&Spot> {
-        let (x, y) = ((x * FINE as f32) as i32, (y * FINE as f32) as i32);
+        let (x, y) = (((x - self.x as f32) * FINE as f32) as i32, ((y - self.y as f32) * FINE as f32) as i32);
         if x < 0 || y < 0 || x >= self.width as i32 || y >= self.height as i32 {
             return None;
         }
-        Some(&self.spots[y as usize * self.width + x as usize]).filter(|spot| spot.part != u8::MAX)
+        Some(&self.spots[y as usize * self.width + x as usize]).filter(|spot| spot.part != NOTHING)
     }
 }
