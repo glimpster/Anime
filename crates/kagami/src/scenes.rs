@@ -1,18 +1,19 @@
 //! Scenes that stand beside the greatest scenes of anime: people who belong to the place around them.
 
-use crate::cast::{costumes, studies};
+use crate::cast::{costumes, keys};
 use crate::city::{self, Night};
-use crate::portrait::{Setting, held, set};
+use crate::portrait::{Setting, stage};
 use crate::{backdrop, weather};
 use genga::canvas::Canvas;
-use genga::figure::{Acting, Light, Rim, light_edges};
+use genga::figure::{Light, Rim, light_edges};
 use genga::garden::{Bark, Plant, Wood, beam, branch, clump, grass, pond, rings, thicket};
-use genga::hair::{Wind, on_new_cel};
+use genga::hair::on_new_cel;
 use genga::math::{Affine, V2, V3, hash, lerp, noise2, rgb, smoothstep, v2, v3};
 use genga::pen::Pen;
 use genga::post::{Grade, finish};
 use genga::raster::{Nib, Path, smooth_curve};
 use genga::sky::{Outlook, Sky, tower};
+use genga::visage::{self, Pose};
 
 const LEAVES: Plant = Plant {
     tones: [rgb(0x0b2c24), rgb(0x175040), rgb(0x2f7a4c), rgb(0x62a852), rgb(0xb4da72)],
@@ -69,9 +70,9 @@ fn garden(width: usize, height: usize) -> Canvas {
 const GARDEN_SHADE: Light = Light {
     toward: v3(-0.86, -0.30, -0.12),
     border: 0.62,
-    key: v3(0.22, 0.56, 0.38),
-    ambient: v3(0.25, 0.27, 0.24),
-    sky: v3(0.20, 0.42, 0.30),
+    key: v3(0.60, 0.92, 0.66),
+    ambient: v3(0.44, 0.50, 0.44),
+    sky: v3(0.36, 0.62, 0.46),
     rims: [
         Some(Rim { toward: v2(-0.9, -0.5), width: 1.8, color: v3(0.40, 1.05, 0.62) }),
         Some(Rim { toward: v2(0.8, -0.5), width: 1.2, color: v3(0.16, 0.42, 0.28) }),
@@ -112,9 +113,9 @@ pub fn garden_rain(time: f32, width: usize, height: usize) -> Vec<u8> {
     let scene = canvas.resized(480, 270);
     canvas = canvas.defocused(1.2 * scale);
     weather::rain(&mut canvas, time, 300, V3::splat(0.55), 0.35, -0.05, 9);
-    let (head, chest) = held(0.66, 0.15, 0.10);
-    let acting = Acting { costume: Some(&costumes::TRENCH), open: 0.58, gaze: v2(-7.5, 5.0), smile: 0.40, lead: 0.4, brows: v2(-0.25, 0.1), wind: Wind::STILL, scene: Some(&scene), ..Acting::calm(head, chest) };
-    set(&mut canvas, &Setting { person: &studies::shiori(), light: &GARDEN_SHADE, middle: v2(1300.0, 400.0), zoom: 1.08, air: (rgb(0x9fd0b4), 0.04) }, &acting);
+    let setting = Setting { light: &GARDEN_SHADE, middle: v2(1300.0, 400.0), zoom: 1.08, air: (rgb(0x9fd0b4), 0.04) };
+    let pose = Pose { shift: v2(-62.0, 14.0), tilt: -0.10, size: 0.96, mirrored: false };
+    stage(&mut canvas, &setting, |pen| visage::draw(pen, &keys::SHIORI_SMILING, &pose, Some(&costumes::TRENCH), &GARDEN_SHADE, Some(&scene)));
     caught_rain(&mut canvas, v2(530.0, 706.0) * scale, scale);
     finish(&canvas, &Grade { bloom: 0.40, bloom_from: 0.80, vignette: 0.22, grain: 0.012, ..Grade::default() }, 0)
 }
@@ -123,8 +124,8 @@ pub fn garden_rain(time: f32, width: usize, height: usize) -> Vec<u8> {
 const DUSK: Light = Light {
     toward: v3(-0.92, -0.16, -0.20),
     border: 0.52,
-    key: v3(1.45, 0.66, 0.36),
-    ambient: v3(0.36, 0.26, 0.42),
+    key: v3(1.45, 0.76, 0.46),
+    ambient: v3(0.62, 0.48, 0.66),
     sky: v3(1.30, 0.62, 0.50),
     rims: [
         Some(Rim { toward: v2(-1.0, -0.25), width: 2.6, color: v3(2.3, 0.90, 0.30) }),
@@ -178,7 +179,7 @@ fn roof(width: usize, height: usize) -> Canvas {
     canvas
 }
 
-pub fn roof_dusk(time: f32, width: usize, height: usize) -> Vec<u8> {
+pub fn roof_dusk(_time: f32, width: usize, height: usize) -> Vec<u8> {
     let s = height as f32 / 1080.0;
     let at = |x: f32, y: f32| v2(x * s, y * s);
     let mut canvas = roof(width, height);
@@ -203,18 +204,9 @@ pub fn roof_dusk(time: f32, width: usize, height: usize) -> Vec<u8> {
         let middle = at((from.0 + to.0) * 0.5, (from.1 + to.1) * 0.5 + sag);
         canvas.ink(&smooth_curve(&[at(from.0, from.1), middle, at(to.0, to.1)]), Nib::even(3.0 * s), wire, 0.95);
     }
-    let (head, chest) = held(0.62, -0.10, -0.08);
-    let acting = Acting {
-        open: 0.78,
-        gaze: v2(-7.0, -2.0),
-        lead: -0.4,
-        brows: v2(0.15, 0.0),
-        wind: Wind { time: time + 0.4, swing: 9.0, push: v2(20.0, -4.0), period: 2.4 },
-        scene: Some(&scene),
-        costume: Some(&costumes::WINDY_SUIT),
-        ..Acting::calm(head, chest)
-    };
-    set(&mut canvas, &Setting { person: &studies::ren(), light: &DUSK, middle: v2(1200.0, 410.0), zoom: 1.08, air: (rgb(0x9a5a8a), 0.05) }, &acting);
+    let setting = Setting { light: &DUSK, middle: v2(1200.0, 410.0), zoom: 1.08, air: (rgb(0x9a5a8a), 0.05) };
+    let pose = Pose { shift: v2(-62.0, 8.0), tilt: -0.06, size: 0.94, mirrored: false };
+    stage(&mut canvas, &setting, |pen| visage::draw(pen, &keys::REN_AHEAD, &pose, Some(&costumes::WINDY_SUIT), &DUSK, Some(&scene)));
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.85, vignette: 0.25, grain: 0.014, saturation: 0.86, ..Grade::default() }, 0)
 }
 
@@ -222,8 +214,8 @@ pub fn roof_dusk(time: f32, width: usize, height: usize) -> Vec<u8> {
 const CITY_NIGHT: Light = Light {
     toward: v3(0.92, -0.14, 0.02),
     border: 0.50,
-    key: v3(0.24, 0.46, 0.74),
-    ambient: v3(0.10, 0.12, 0.24),
+    key: v3(0.44, 0.66, 0.98),
+    ambient: v3(0.24, 0.26, 0.46),
     sky: v3(0.35, 0.62, 1.05),
     rims: [
         Some(Rim { toward: v2(1.0, -0.3), width: 2.2, color: v3(0.50, 1.05, 1.70) }),
@@ -261,9 +253,9 @@ pub fn window_night(time: f32, width: usize, height: usize) -> Vec<u8> {
     frame(&mut canvas, -10.0, -10.0, 330.0, 1100.0);
     canvas.ink(&[at(1544.0, 40.0), at(1544.0, 990.0)], Nib::even(3.0 * s), rgb(0x5a8cd8), 0.9);
     canvas.ink(&[at(320.0, 985.0), at(1930.0, 985.0)], Nib::even(3.0 * s), rgb(0x4a78c8), 0.9);
-    let (head, chest) = held(-1.02, 0.05, 0.04);
-    let acting = Acting { open: 0.72, gaze: v2(6.0, 1.0), lead: 0.3, brows: v2(-0.35, 0.0), scene: Some(&scene), costume: Some(&costumes::KNITWEAR), ..Acting::calm(head, chest) };
-    set(&mut canvas, &Setting { person: &studies::aoi(), light: &CITY_NIGHT, middle: v2(780.0, 400.0), zoom: 1.10, air: (rgb(0x24366e), 0.10) }, &acting);
+    let setting = Setting { light: &CITY_NIGHT, middle: v2(800.0, 500.0), zoom: 1.62, air: (rgb(0x24366e), 0.10) };
+    let pose = Pose { shift: v2(-62.0, 14.0), tilt: 0.05, size: 0.96, mirrored: true };
+    stage(&mut canvas, &setting, |pen| visage::draw(pen, &keys::AOI_CRYING, &pose, Some(&costumes::KNITWEAR), &CITY_NIGHT, Some(&scene)));
     finish(&canvas, &Grade { bloom: 0.60, bloom_from: 0.60, vignette: 0.40, grain: 0.018, contrast: 1.10, ..Grade::default() }, 0)
 }
 
@@ -514,18 +506,9 @@ pub fn fireside(time: f32, width: usize, height: usize) -> Vec<u8> {
     scene.adjust(|_, _, p| [p[0] * 0.5, p[1] * 0.4, p[2] * 0.3, 1.0]);
     let mut canvas = forest.defocused(1.5 * s);
     weather::snow(&mut canvas, 380, [1.5, 5.0], 0.8, 3);
-    let (head, chest) = held(0.56, 0.12, 0.05);
-    let acting = Acting {
-        open: 0.70,
-        gaze: v2(-6.0, 4.0),
-        smile: -0.15,
-        brows: v2(0.10, -0.15),
-        lead: 0.4,
-        scene: Some(&scene),
-        costume: Some(&costumes::WINTER_COAT),
-        ..Acting::calm(head, chest)
-    };
-    set(&mut canvas, &Setting { person: &studies::genzo(), light: &FIRESIDE, middle: v2(1180.0, 400.0), zoom: 1.10, air: (rgb(0x3a4468), 0.10) }, &acting);
+    let setting = Setting { light: &FIRESIDE, middle: v2(1180.0, 400.0), zoom: 1.10, air: (rgb(0x3a4468), 0.10) };
+    let pose = Pose { shift: v2(-62.0, 0.0), tilt: -0.05, size: 0.98, mirrored: false };
+    stage(&mut canvas, &setting, |pen| visage::draw(pen, &keys::GENZO_AT_FIRE, &pose, Some(&costumes::WINTER_COAT), &FIRESIDE, Some(&scene)));
     weather::snow(&mut canvas, 34, [5.0, 17.0], 5.0, 9);
     weather::specks(&mut canvas, time + 2.0, 60, v2(60.0, -150.0), v3(3.2, 1.2, 0.30), 2.6, 7);
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.80, vignette: 0.38, grain: 0.016, contrast: 1.06, saturation: 0.78, ..Grade::default() }, 0)

@@ -1,6 +1,7 @@
-use crate::cast::{kagami, mira, people, studies, varnhagen};
+use crate::cast::{costumes, kagami, keys, mira, people, studies, varnhagen};
 use crate::shot;
 use genga::canvas::Canvas;
+use genga::costume::Costume;
 use genga::encode::write_png;
 use genga::figure::{self, Acting, Light, NAPE, Person, SPINE};
 use genga::form::Stance;
@@ -9,6 +10,7 @@ use genga::math::{Affine, V2, rgb, v2, v3};
 use genga::pen::Pen;
 use genga::post::{Grade, finish};
 use genga::sculpt::QUARTER;
+use genga::visage::{self, Visage};
 use rayon::prelude::*;
 use std::f32::consts::FRAC_PI_2;
 use std::io::{Error, Result};
@@ -42,6 +44,10 @@ pub fn model(name: &str, output: &Path, zoom: Option<[f32; 3]>) -> Result<()> {
         "ren" => portrait(&mut canvas, &studies::ren(), zoom.unwrap_or([25.0, 2.0, 1.5])),
         "shiori" => portrait(&mut canvas, &studies::shiori(), zoom.unwrap_or([25.0, 2.0, 1.5])),
         "genzo" => portrait(&mut canvas, &studies::genzo(), zoom.unwrap_or([25.0, 2.0, 1.5])),
+        "ren-ahead" => key(&mut canvas, &keys::REN_AHEAD, &costumes::WINDY_SUIT, false),
+        "shiori-smiling" => key(&mut canvas, &keys::SHIORI_SMILING, &costumes::TRENCH, false),
+        "aoi-crying" => key(&mut canvas, &keys::AOI_CRYING, &costumes::KNITWEAR, true),
+        "genzo-at-fire" => key(&mut canvas, &keys::GENZO_AT_FIRE, &costumes::WINTER_COAT, false),
         "aoi-moods" => moods(&mut canvas, &studies::aoi()),
         "ren-moods" => moods(&mut canvas, &studies::ren()),
         "shiori-moods" => moods(&mut canvas, &studies::shiori()),
@@ -170,4 +176,26 @@ pub fn still(name: &str, time: f32, output: &Path, height: usize) -> Result<()> 
         return Err(Error::other(format!("there is no shot called '{name}'")));
     };
     write_png(output, &shot(time, width, height), width, height)
+}
+
+/// A light like that of a low sun, to judge key drawings in the shade.
+const LOW_SUN: Light = Light {
+    toward: v3(-0.92, -0.16, -0.20),
+    border: 0.5,
+    key: v3(1.10, 0.92, 0.78),
+    ambient: v3(0.72, 0.66, 0.78),
+    sky: v3(1.0, 0.95, 1.0),
+    rims: [None, None],
+    spill: 0.6,
+};
+
+/// A key drawing on the left close up, on the right as large as it is in a scene.
+fn key(canvas: &mut Canvas, visage: &Visage, costume: &Costume, mirrored: bool) {
+    for (x, y, zoom) in [(640.0, 560.0, 2.0), (1500.0, 420.0, 1.05)] {
+        let place = Affine::scale(zoom, zoom).then(Affine::translate(x, y));
+        let mut pen = Pen::new(canvas, place, 0);
+        pen.weight = (1.7 / zoom).clamp(0.6, 1.0);
+        let pose = visage::Pose { shift: v2(-62.0, 14.0), tilt: 0.0, size: 1.0, mirrored };
+        visage::draw(&mut pen, visage, &pose, Some(costume), &LOW_SUN, None);
+    }
 }

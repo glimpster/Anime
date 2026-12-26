@@ -63,10 +63,10 @@ struct Scene {
 
 /// Only pictures that pass the benchmark belong here.
 const SCENES: &[Scene] = &[
-    Scene { name: "garden", draw: scenes::garden_rain, face: Some([0.572, 0.32, 0.688, 0.585]) },
-    Scene { name: "roof", draw: scenes::roof_dusk, face: Some([0.520, 0.30, 0.655, 0.58]) },
-    Scene { name: "window", draw: scenes::window_night, face: Some([0.457, 0.29, 0.528, 0.57]) },
-    Scene { name: "fire", draw: scenes::fireside, face: Some([0.510, 0.255, 0.630, 0.60]) },
+    Scene { name: "garden", draw: scenes::garden_rain, face: Some([0.587, 0.34, 0.700, 0.58]) },
+    Scene { name: "roof", draw: scenes::roof_dusk, face: Some([0.540, 0.36, 0.655, 0.585]) },
+    Scene { name: "window", draw: scenes::window_night, face: Some([0.375, 0.36, 0.535, 0.76]) },
+    Scene { name: "fire", draw: scenes::fireside, face: Some([0.517, 0.24, 0.640, 0.52]) },
     Scene { name: "meadow", draw: scenes::meadow_noon, face: None },
 ];
 

@@ -255,7 +255,7 @@ impl Light {
     pub const STUDIO: Light =
         Light { toward: v3(-0.50, -0.44, 0.74), border: 0.12, key: V3::splat(1.0), ambient: V3::splat(1.0), sky: V3::splat(1.0), rims: [None, None], spill: 0.0 };
 
-    fn on_skin(&self, tone: &SkinTone) -> SkinTone {
+    pub fn on_skin(&self, tone: &SkinTone) -> SkinTone {
         SkinTone {
             lit: tone.lit * self.key,
             turned: tone.turned * self.key.lerp(self.ambient, 0.3),
@@ -268,7 +268,7 @@ impl Light {
         }
     }
 
-    fn on_hair(&self, tone: &HairTone) -> HairTone {
+    pub fn on_hair(&self, tone: &HairTone) -> HairTone {
         let between = self.key.lerp(self.ambient, 0.4);
         HairTone {
             root: tone.root * between,
@@ -285,7 +285,7 @@ impl Light {
         Cloth { lit: cloth.lit * self.key, shade: cloth.shade * self.ambient, deep: cloth.deep * self.ambient, line: cloth.line * self.ambient, ..*cloth }
     }
 
-    fn on_eye(&self, tone: &EyeTone) -> EyeTone {
+    pub fn on_eye(&self, tone: &EyeTone) -> EyeTone {
         // In a face that lies in the shade, the eyes lie in the shade too. They only catch a little more light.
         let between = if self.spill > 0.0 { self.ambient * 1.10 } else { self.key.lerp(self.ambient, 0.35) };
         EyeTone {

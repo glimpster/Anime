@@ -178,7 +178,6 @@ pub const OPEN_BLOUSE_NECK: &str = "-78,227! 78,227! 57,253 33,310 0,352! -33,31
 
 /// A person in front of a finished background. `middle` is the place between the eyes, for a picture 1080 high.
 pub struct Setting<'a> {
-    pub person: &'a Person,
     pub light: &'a Light,
     pub middle: V2,
     pub zoom: f32,
@@ -187,12 +186,13 @@ pub struct Setting<'a> {
     pub air: (V3, f32),
 }
 
-pub fn set(canvas: &mut Canvas, setting: &Setting, acting: &Acting) {
+/// Draws a person on a cel of its own and sets it into the air of the place.
+pub fn stage(canvas: &mut Canvas, setting: &Setting, draw: impl FnOnce(&mut Pen)) {
     let scale = canvas.height as f32 / 1080.0;
     let place = Affine::scale(setting.zoom * scale, setting.zoom * scale).then(Affine::translate(setting.middle.x * scale, setting.middle.y * scale));
     let mut pen = Pen::new(canvas, place, 0);
     pen.weight = (1.7 / setting.zoom).clamp(0.6, 1.0);
-    let mut cel = on_new_cel(&pen, |pen| figure::draw(pen, setting.person, acting, setting.light));
+    let mut cel = on_new_cel(&pen, draw);
     let (air, amount) = setting.air;
     let height = cel.height as f32;
     cel.adjust(|_, y, p| {
@@ -202,6 +202,10 @@ pub fn set(canvas: &mut Canvas, setting: &Setting, acting: &Acting) {
         [mixed(p[0], air.x), mixed(p[1], air.y), mixed(p[2], air.z), p[3]]
     });
     canvas.over(&cel, 1.0);
+}
+
+pub fn set(canvas: &mut Canvas, setting: &Setting, person: &Person, acting: &Acting) {
+    stage(canvas, setting, |pen| figure::draw(pen, person, acting, setting.light));
 }
 
 pub fn held(turn: f32, nod: f32, tilt: f32) -> (Stance, Stance) {
@@ -237,7 +241,7 @@ pub fn aoi_leaves(time: f32, width: usize, height: usize) -> Vec<u8> {
         },
         ..studies::aoi()
     };
-    set(&mut canvas, &Setting { person: &person, light: &LEAFLIGHT, middle: v2(1010.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &acting);
+    set(&mut canvas, &Setting { light: &LEAFLIGHT, middle: v2(1010.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &person, &acting);
     finish(&canvas, &Grade { bloom: 0.60, bloom_from: 0.95, vignette: 0.18, grain: 0.010, saturation: 1.06, ..Grade::default() }, 0)
 }
 
@@ -273,7 +277,7 @@ pub fn ren_evening(time: f32, width: usize, height: usize) -> Vec<u8> {
         scene: Some(&scene),
         costume: None,
     };
-    set(&mut canvas, &Setting { person: &person, light: &SUNSET, middle: v2(1080.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &acting);
+    set(&mut canvas, &Setting { light: &SUNSET, middle: v2(1080.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &person, &acting);
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.95, vignette: 0.24, grain: 0.012, saturation: 1.06, ..Grade::default() }, 0)
 }
 
@@ -306,7 +310,7 @@ pub fn shiori_snow(_time: f32, width: usize, height: usize) -> Vec<u8> {
     };
     let (head, chest) = held(-0.42, 0.10, 0.08);
     let acting = Acting { open: 0.72, gaze: v2(5.0, 1.0), smile: 0.16, lead: 0.5, wind: Wind { time: 0.3, swing: 8.0, push: v2(-24.0, -6.0), period: 2.4 }, scene: Some(&scene), ..Acting::calm(head, chest) };
-    set(&mut canvas, &Setting { person: &person, light: &SNOWLIGHT, middle: v2(880.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &acting);
+    set(&mut canvas, &Setting { light: &SNOWLIGHT, middle: v2(880.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &person, &acting);
     weather::snow(&mut canvas, 46, [6.0, 26.0], 7.0, 9);
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.95, vignette: 0.30, grain: 0.012, ..Grade::default() }, 0)
 }
@@ -334,6 +338,6 @@ pub fn genzo_lamp(_time: f32, width: usize, height: usize) -> Vec<u8> {
     };
     let (head, chest) = held(0.46, 0.10, 0.05);
     let acting = Acting { open: 0.72, gaze: v2(-7.0, 0.0), smile: -0.25, brows: v2(0.35, -0.1), lead: 0.5, ..Acting::calm(head, chest) };
-    set(&mut canvas, &Setting { person: &person, light: &LAMPLIGHT, middle: v2(1060.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &acting);
+    set(&mut canvas, &Setting { light: &LAMPLIGHT, middle: v2(1060.0, 500.0), zoom: 1.75, air: (V3::ZERO, 0.0) }, &person, &acting);
     finish(&canvas, &Grade { bloom: 0.45, bloom_from: 0.95, vignette: 0.48, grain: 0.018, contrast: 1.10, ..Grade::default() }, 0)
 }
