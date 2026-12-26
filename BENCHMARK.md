@@ -38,6 +38,21 @@ The numbers cannot see whether a drawing is good. They cannot see a wrong hand, 
 
 If a picture fails, change the picture. Do not change the limits.
 
+## Rules for a natural face
+
+We measured faces in half profile from the reference films. The distance from the eyes to the chin is 200 units.
+
+1. The eyes lie below the middle of the head. The hair reaches about 280 units above them.
+2. The face is wide: about 235 units from the far cheek to the front of the ear.
+3. The near eye is about 60 units wide and the far eye about 43. The upper lid is one thick dark shape. The lower lid is only a short line.
+4. The nose is a small curve at its tip, about 70 units below the eyes, and one dot. A line along the whole nose looks hard and unnatural.
+5. The mouth lies about 125 units below the eyes.
+6. The far side of the face runs close along the far eye. The jaw line rises slowly from the chin and fades before the ear.
+7. Hair is one mass with a sharp outline of curved points. There are only a few lines inside.
+8. A face in the shade stays warm and bright. The light reaches only the far cheek and the edge of the nose.
+
+A new face starts from these numbers. `crates/kagami/src/cast/keys.rs` holds all heads, and `kagami model <name>` shows one of them alone.
+
 ## The reference pictures
 
 They come from *Attack on Titan*, *Cowboy Bebop*, *The End of Evangelion*, *Frieren*, *Ghost in the Shell*, *Vinland Saga*, *Weathering with You* and *The Garden of Words*.

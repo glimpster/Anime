@@ -175,48 +175,6 @@ pub fn night_city(width: usize, height: usize) -> Canvas {
     })
 }
 
-/// Sunlit leaves behind a lens that is focused on something nearer.
-pub fn foliage(width: usize, height: usize) -> Canvas {
-    cached(&format!("foliage-{width}x{height}-3"), || {
-        let scale = height as f32 / 1080.0;
-        let (wide, high) = (width as f32, height as f32);
-        let mut canvas = Canvas::new(width, height);
-        canvas.adjust(|x, y, _| {
-            let toward_sun = 1.0 - (v2(x / wide - 0.12, (y / high + 0.10) * 0.8).length() / 1.1).min(1.0);
-            let c = rgb(0x1f4a3a).lerp(rgb(0x7fae4a), smoothstep(0.05, 0.6, toward_sun)).lerp(rgb(0xf4f2b8) * 1.25, smoothstep(0.55, 1.0, toward_sun));
-            [c.x, c.y, c.z, 1.0]
-        });
-        let tones = [0x1d4636, 0x2c6440, 0x4a8644, 0x7aac48, 0xb4cf62, 0x173a34];
-        for (layer, (count, size, blur)) in [(420, 46.0, 13.0), (260, 64.0, 8.0)].into_iter().enumerate() {
-            for i in 0..count {
-                let random = |k: i32| hash(i + 5000 * layer as i32, k, 41);
-                let at = v2(random(1) * wide, random(2).powf(0.8) * high);
-                // Leaves hang in clusters and leave the light through between them.
-                if fractal2(at.x / (260.0 * scale), at.y / (220.0 * scale), 3, 12) < 0.47 {
-                    continue;
-                }
-                let light = 1.0 - (at.x / wide * 0.8 + at.y / high * 0.35);
-                let tone = rgb(tones[(random(3) * 5.99) as usize]) * lerp(0.55, 1.35, light);
-                let turn = random(4) * 3.1;
-                let long = size * lerp(0.6, 1.4, random(5)) * scale;
-                let leaf = Path::ellipse(v2(0.0, 0.0), long, long * 0.42).map(|p| at + p.rotated(turn));
-                canvas.fill_path(&leaf, tone, 0.9);
-            }
-            canvas = canvas.defocused(blur * scale);
-        }
-        let mut discs = Canvas::new(width, height);
-        for i in 0..90 {
-            let random = |k: i32| hash(i, k, 77);
-            let at = v2(random(1) * wide, random(2).powf(1.4) * high * 0.9);
-            let light = (1.0 - at.x / wide * 0.75) * lerp(0.25, 1.0, random(3));
-            let disc = Path::ellipse(at, 1.0, 1.0).map(|p| at + (p - at) * (lerp(12.0, 44.0, random(4)) * scale));
-            discs.fill_path(&disc, rgb(0xfff6b0) * (0.55 * light), 1.0);
-        }
-        canvas.add_light(&discs.defocused(2.5 * scale), 0.8);
-        canvas
-    })
-}
-
 /// Varnhagen's library: dark shelves full of old books.
 pub fn library(width: usize, height: usize) -> Canvas {
     cached(&format!("library-{width}x{height}-2"), || {

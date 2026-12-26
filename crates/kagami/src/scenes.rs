@@ -2,9 +2,9 @@
 
 use crate::cast::{costumes, keys};
 use crate::city::{self, Night};
-use crate::portrait::{Setting, stage};
 use crate::{backdrop, weather};
 use genga::canvas::Canvas;
+use genga::costume::Costume;
 use genga::figure::{Light, Rim, light_edges};
 use genga::garden::{Bark, Plant, Wood, beam, branch, clump, grass, pond, rings, thicket};
 use genga::hair::on_new_cel;
@@ -13,7 +13,35 @@ use genga::pen::Pen;
 use genga::post::{Grade, finish};
 use genga::raster::{Nib, Path, smooth_curve};
 use genga::sky::{Outlook, Sky, tower};
-use genga::visage::{self, Pose};
+use genga::visage::{self, Pose, Visage};
+
+/// How a person stands in a finished picture. `middle` is the place between the eyes, for a picture 1080 high.
+struct Setting<'a> {
+    light: &'a Light,
+    middle: V2,
+    zoom: f32,
+    pose: Pose,
+    /// The air between the viewer and the person, and how much of it there is, 0..1. It gives dark clothes and hair the
+    /// colour of the place.
+    air: (V3, f32),
+}
+
+fn stage(canvas: &mut Canvas, setting: &Setting, visage: &Visage, costume: &Costume, scene: Option<&Canvas>) {
+    let scale = canvas.height as f32 / 1080.0;
+    let place = Affine::scale(setting.zoom * scale, setting.zoom * scale).then(Affine::translate(setting.middle.x * scale, setting.middle.y * scale));
+    let mut pen = Pen::new(canvas, place, 0);
+    pen.weight = (1.7 / setting.zoom).clamp(0.6, 1.0);
+    let mut cel = on_new_cel(&pen, |pen| visage::draw(pen, visage, &setting.pose, Some(costume), setting.light, scene));
+    let (air, amount) = setting.air;
+    let height = cel.height as f32;
+    cel.adjust(|_, y, p| {
+        // Near the ground the air is thicker.
+        let amount = amount * lerp(0.6, 1.4, y / height);
+        let mixed = |value: f32, air: f32| lerp(value, air * p[3], amount);
+        [mixed(p[0], air.x), mixed(p[1], air.y), mixed(p[2], air.z), p[3]]
+    });
+    canvas.over(&cel, 1.0);
+}
 
 const LEAVES: Plant = Plant {
     tones: [rgb(0x0b2c24), rgb(0x175040), rgb(0x2f7a4c), rgb(0x62a852), rgb(0xb4da72)],
@@ -113,9 +141,14 @@ pub fn garden_rain(time: f32, width: usize, height: usize) -> Vec<u8> {
     let scene = canvas.resized(480, 270);
     canvas = canvas.defocused(1.2 * scale);
     weather::rain(&mut canvas, time, 300, V3::splat(0.55), 0.35, -0.05, 9);
-    let setting = Setting { light: &GARDEN_SHADE, middle: v2(1300.0, 400.0), zoom: 1.08, air: (rgb(0x9fd0b4), 0.04) };
-    let pose = Pose { shift: v2(-62.0, 14.0), tilt: -0.10, size: 0.96, mirrored: false };
-    stage(&mut canvas, &setting, |pen| visage::draw(pen, &keys::SHIORI_SMILING, &pose, Some(&costumes::TRENCH), &GARDEN_SHADE, Some(&scene)));
+    let setting = Setting {
+        light: &GARDEN_SHADE,
+        middle: v2(1300.0, 400.0),
+        zoom: 1.08,
+        pose: Pose { shift: v2(-62.0, 14.0), tilt: -0.10, size: 0.96, mirrored: false },
+        air: (rgb(0x9fd0b4), 0.04),
+    };
+    stage(&mut canvas, &setting, &keys::SHIORI_SMILING, &costumes::TRENCH, Some(&scene));
     caught_rain(&mut canvas, v2(530.0, 706.0) * scale, scale);
     finish(&canvas, &Grade { bloom: 0.40, bloom_from: 0.80, vignette: 0.22, grain: 0.012, ..Grade::default() }, 0)
 }
@@ -204,9 +237,14 @@ pub fn roof_dusk(_time: f32, width: usize, height: usize) -> Vec<u8> {
         let middle = at((from.0 + to.0) * 0.5, (from.1 + to.1) * 0.5 + sag);
         canvas.ink(&smooth_curve(&[at(from.0, from.1), middle, at(to.0, to.1)]), Nib::even(3.0 * s), wire, 0.95);
     }
-    let setting = Setting { light: &DUSK, middle: v2(1200.0, 410.0), zoom: 1.08, air: (rgb(0x9a5a8a), 0.05) };
-    let pose = Pose { shift: v2(-62.0, 8.0), tilt: -0.06, size: 0.94, mirrored: false };
-    stage(&mut canvas, &setting, |pen| visage::draw(pen, &keys::REN_AHEAD, &pose, Some(&costumes::WINDY_SUIT), &DUSK, Some(&scene)));
+    let setting = Setting {
+        light: &DUSK,
+        middle: v2(1200.0, 410.0),
+        zoom: 1.08,
+        pose: Pose { shift: v2(-62.0, 8.0), tilt: -0.06, size: 0.94, mirrored: false },
+        air: (rgb(0x9a5a8a), 0.05),
+    };
+    stage(&mut canvas, &setting, &keys::REN_AHEAD, &costumes::WINDY_SUIT, Some(&scene));
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.85, vignette: 0.25, grain: 0.014, saturation: 0.86, ..Grade::default() }, 0)
 }
 
@@ -253,9 +291,14 @@ pub fn window_night(time: f32, width: usize, height: usize) -> Vec<u8> {
     frame(&mut canvas, -10.0, -10.0, 330.0, 1100.0);
     canvas.ink(&[at(1544.0, 40.0), at(1544.0, 990.0)], Nib::even(3.0 * s), rgb(0x5a8cd8), 0.9);
     canvas.ink(&[at(320.0, 985.0), at(1930.0, 985.0)], Nib::even(3.0 * s), rgb(0x4a78c8), 0.9);
-    let setting = Setting { light: &CITY_NIGHT, middle: v2(800.0, 500.0), zoom: 1.62, air: (rgb(0x24366e), 0.10) };
-    let pose = Pose { shift: v2(-62.0, 14.0), tilt: 0.05, size: 0.96, mirrored: true };
-    stage(&mut canvas, &setting, |pen| visage::draw(pen, &keys::AOI_CRYING, &pose, Some(&costumes::KNITWEAR), &CITY_NIGHT, Some(&scene)));
+    let setting = Setting {
+        light: &CITY_NIGHT,
+        middle: v2(800.0, 500.0),
+        zoom: 1.62,
+        pose: Pose { shift: v2(-62.0, 14.0), tilt: 0.05, size: 0.96, mirrored: true },
+        air: (rgb(0x24366e), 0.10),
+    };
+    stage(&mut canvas, &setting, &keys::AOI_CRYING, &costumes::KNITWEAR, Some(&scene));
     finish(&canvas, &Grade { bloom: 0.60, bloom_from: 0.60, vignette: 0.40, grain: 0.018, contrast: 1.10, ..Grade::default() }, 0)
 }
 
@@ -387,7 +430,7 @@ fn summer_sky() -> Sky {
 }
 
 /// Two people on a hill in summer. The sky is larger than everything.
-pub fn meadow_noon(_time: f32, width: usize, height: usize) -> Vec<u8> {
+fn meadow(width: usize, height: usize, people: bool) -> Canvas {
     let s = height as f32 / 1080.0;
     let at = |x: f32, y: f32| v2(x * s, y * s);
     let area = |left: f32, top: f32, right: f32, bottom: f32| [left * s, top * s, right * s, bottom * s];
@@ -413,8 +456,10 @@ pub fn meadow_noon(_time: f32, width: usize, height: usize) -> Vec<u8> {
         let top = hill(x + 40.0);
         grass(&mut canvas, area(x - 20.0, top - 2.0, x + 100.0, top + 60.0), [13.0 * s, 26.0 * s], 700, &greens[2..], 0.35, 80 + k);
     }
-    stand(&mut canvas, &MAN_FROM_BEHIND, at(1000.0, 878.0), 330.0 * s, &NOON);
-    stand(&mut canvas, &WOMAN_FROM_BEHIND, at(1150.0, 874.0), 306.0 * s, &NOON);
+    if people {
+        stand(&mut canvas, &MAN_FROM_BEHIND, at(1000.0, 878.0), 330.0 * s, &NOON);
+        stand(&mut canvas, &WOMAN_FROM_BEHIND, at(1150.0, 874.0), 306.0 * s, &NOON);
+    }
     grass(&mut canvas, area(-20.0, 862.0, 1940.0, 1000.0), [16.0 * s, 70.0 * s], 9000, &greens, 0.4, 120);
     grass(&mut canvas, area(-20.0, 1000.0, 1940.0, 1130.0), [70.0 * s, 150.0 * s], 3600, &greens, 0.45, 140);
     // Flowers between the blades.
@@ -437,7 +482,118 @@ pub fn meadow_noon(_time: f32, width: usize, height: usize) -> Vec<u8> {
     branch(&mut canvas, &[at(86.0, 420.0), at(230.0, 270.0), at(430.0, 190.0), at(640.0, 210.0)], 44.0 * s, 9.0 * s, &bark, -1.0, 4);
     let crown = Plant { tones: [rgb(0x12402e), rgb(0x1f6238), rgb(0x3f8c3e), rgb(0x7ec04c), rgb(0xd2ee7c)], leaf: 24.0 * s, slim: 0.5, lit: 0.85, droop: 0.4 };
     thicket(&mut canvas, area(-60.0, -80.0, 640.0, 330.0), 130.0 * s, &crown, sun, 91);
-    finish(&canvas, &Grade { bloom: 0.35, bloom_from: 0.85, vignette: 0.14, grain: 0.008, saturation: 0.80, ..Grade::default() }, 0)
+    canvas
+}
+
+fn summer_grade() -> Grade {
+    Grade { bloom: 0.35, bloom_from: 0.85, vignette: 0.14, grain: 0.008, saturation: 0.80, ..Grade::default() }
+}
+
+pub fn meadow_noon(_time: f32, width: usize, height: usize) -> Vec<u8> {
+    finish(&meadow(width, height, true), &summer_grade(), 0)
+}
+
+/// The sun stands high behind the woman. Sky and grass fill the shade with light.
+const SUMMER_SHADE: Light = Light {
+    toward: v3(-0.7, -0.6, -0.2),
+    border: 0.5,
+    key: v3(1.25, 1.04, 0.80),
+    ambient: v3(0.92, 0.88, 0.88),
+    sky: v3(1.0, 1.02, 1.1),
+    rims: [
+        Some(Rim { toward: v2(-0.7, -0.7), width: 2.2, color: v3(1.5, 1.30, 0.85) }),
+        Some(Rim { toward: v2(0.8, -0.5), width: 1.4, color: v3(0.50, 0.62, 0.85) }),
+    ],
+    spill: 0.6,
+};
+
+/// She laughs, and the wind carries petals through the picture.
+pub fn laughter(_time: f32, width: usize, height: usize) -> Vec<u8> {
+    let s = height as f32 / 1080.0;
+    let mut canvas = meadow(width, height, false).defocused(2.6 * s);
+    // Late sun from the upper left warms the air in front of the sky and the grass.
+    canvas.tint(v3(1.10, 0.99, 0.86));
+    canvas.veil(rgb(0xffdcae), |x, y| lerp(0.10, 0.56, smoothstep(1400.0 * s, 0.0, v2(x, y * 1.3).length())));
+    let petal = |canvas: &mut Canvas, place: V2, long: f32, i: i32, seed: i32| {
+        let random = |k: i32| hash(i, k, seed);
+        let turn = random(3) * std::f32::consts::TAU;
+        let along = v2(turn.cos(), turn.sin()) * (long * s);
+        let across = along.perpendicular() * lerp(0.25, 0.55, random(5));
+        let outline = smooth_curve(&[place - along, place + across, place + along * 0.8, place + along * 0.6 - across * 0.4, place - across, place - along]);
+        canvas.fill_path(&Path::polygon(outline), rgb(0xfff2f4).lerp(rgb(0xf4a8c0), random(6)), 0.95);
+    };
+    for i in 0..46 {
+        let random = |k: i32| hash(i, k, 41);
+        petal(&mut canvas, v2(random(1) * 1920.0, random(2) * 1080.0) * s, lerp(4.0, 10.0, random(4)), i, 41);
+    }
+    let setting = Setting {
+        light: &SUMMER_SHADE,
+        middle: v2(930.0, 520.0),
+        zoom: 1.62,
+        pose: Pose { shift: v2(-62.0, 10.0), tilt: 0.10, size: 0.98, mirrored: false },
+        air: (rgb(0xe8dcc8), 0.02),
+    };
+    stage(&mut canvas, &setting, &keys::AOI_LAUGHING, &costumes::SUMMER_BLOUSE, None);
+    // The near ones leave the face free.
+    for (i, (x, y)) in [(210.0, 150.0), (420.0, 480.0), (300.0, 860.0), (560.0, 90.0), (1500.0, 820.0), (1690.0, 260.0), (1320.0, 980.0)].into_iter().enumerate() {
+        petal(&mut canvas, v2(x, y) * s, 13.0 + 1.8 * i as f32, i as i32, 57);
+    }
+    finish(&canvas, &Grade { saturation: 0.84, ..summer_grade() }, 0)
+}
+
+/// Lightning on the left, and the grey light of a storm everywhere else.
+const LIGHTNING: Light = Light {
+    toward: v3(-0.9, -0.3, -0.2),
+    border: 0.5,
+    key: v3(0.86, 1.02, 1.30),
+    ambient: v3(0.40, 0.42, 0.58),
+    sky: v3(0.72, 0.86, 1.20),
+    rims: [
+        Some(Rim { toward: v2(-1.0, -0.3), width: 2.4, color: v3(1.1, 1.45, 2.1) }),
+        Some(Rim { toward: v2(0.8, -0.7), width: 1.4, color: v3(0.22, 0.30, 0.55) }),
+    ],
+    spill: 0.9,
+};
+
+/// A man shouts against a storm over the city.
+pub fn storm(time: f32, width: usize, height: usize) -> Vec<u8> {
+    let s = height as f32 / 1080.0;
+    let at = |x: f32, y: f32| v2(x * s, y * s);
+    let mut canvas = roof(width, height);
+    let strike = at(420.0, 300.0);
+    canvas.adjust(|x, y, p| {
+        let bright = p[0] * 0.3 + p[1] * 0.5 + p[2] * 0.2;
+        let cloud = noise2(x / (360.0 * s), y / (150.0 * s), 21) * 0.6 + noise2(x / (110.0 * s), y / (56.0 * s), 22) * 0.4;
+        let flash = (-(v2(x, y) - strike).length().powi(2) / (620.0 * s).powi(2)).exp();
+        let c = rgb(0x0a1020).lerp(rgb(0x7088b0), (bright * lerp(0.35, 1.5, cloud)).min(1.0)) * (0.75 + 1.5 * flash * lerp(0.4, 1.3, cloud));
+        [c.x, c.y, c.z, 1.0]
+    });
+    let mut bolt = vec![at(470.0, -20.0)];
+    for i in 1..=34 {
+        let wide = (noise2(i as f32 / 5.0, 1.0, 77) - 0.5) * 240.0 + (hash(i, 1, 77) - 0.5) * 34.0;
+        bolt.push(at(450.0 - i as f32 * 4.0 + wide, i as f32 * 26.0 - 10.0));
+    }
+    let ray = canvas.mask(&genga::raster::stroke(&bolt, Nib::new(6.5 * s, 1.0, 0.1)));
+    canvas.glow(&ray.softened(26.0 * s), rgb(0x90b8ff), 2.2);
+    canvas.glow(&ray, V3::splat(1.0), 2.0);
+    for (from, turn) in [(9, 1.0), (16, -1.0), (24, 1.0)] {
+        let start = bolt[from];
+        let fork: Vec<V2> = (0..12).map(|k| start + at(turn * k as f32 * 19.0, k as f32 * 15.0) + at(1.0, 0.4) * ((hash(k, from as i32, 78) - 0.5) * 26.0 * (k as f32).min(1.0))).collect();
+        canvas.ink(&fork, Nib::new(3.0 * s, 0.9, 0.0), rgb(0xd8e6ff) * 1.6, 0.9);
+    }
+    let scene = canvas.resized(480, 270);
+    let mut canvas = canvas.defocused(2.0 * s);
+    weather::rain(&mut canvas, time, 900, V3::splat(0.55), 0.40, 0.42, 9);
+    let setting = Setting {
+        light: &LIGHTNING,
+        middle: v2(1130.0, 520.0),
+        zoom: 1.60,
+        pose: Pose { shift: v2(-62.0, 6.0), tilt: -0.10, size: 0.98, mirrored: false },
+        air: (rgb(0x33405e), 0.06),
+    };
+    stage(&mut canvas, &setting, &keys::REN_SHOUTING, &costumes::WINDY_SUIT, Some(&scene));
+    weather::rain(&mut canvas, time + 0.4, 170, V3::splat(0.8), 0.50, 0.42, 19);
+    finish(&canvas, &Grade { bloom: 0.5, bloom_from: 0.85, vignette: 0.32, grain: 0.018, contrast: 1.08, saturation: 0.95, ..Grade::default() }, 0)
 }
 
 /// A fire on the ground, close to the old man. The rest of the forest is blue.
@@ -506,9 +662,14 @@ pub fn fireside(time: f32, width: usize, height: usize) -> Vec<u8> {
     scene.adjust(|_, _, p| [p[0] * 0.5, p[1] * 0.4, p[2] * 0.3, 1.0]);
     let mut canvas = forest.defocused(1.5 * s);
     weather::snow(&mut canvas, 380, [1.5, 5.0], 0.8, 3);
-    let setting = Setting { light: &FIRESIDE, middle: v2(1180.0, 400.0), zoom: 1.10, air: (rgb(0x3a4468), 0.10) };
-    let pose = Pose { shift: v2(-62.0, 0.0), tilt: -0.05, size: 0.98, mirrored: false };
-    stage(&mut canvas, &setting, |pen| visage::draw(pen, &keys::GENZO_AT_FIRE, &pose, Some(&costumes::WINTER_COAT), &FIRESIDE, Some(&scene)));
+    let setting = Setting {
+        light: &FIRESIDE,
+        middle: v2(1180.0, 400.0),
+        zoom: 1.10,
+        pose: Pose { shift: v2(-62.0, 0.0), tilt: -0.05, size: 0.98, mirrored: false },
+        air: (rgb(0x3a4468), 0.10),
+    };
+    stage(&mut canvas, &setting, &keys::GENZO_AT_FIRE, &costumes::WINTER_COAT, Some(&scene));
     weather::snow(&mut canvas, 34, [5.0, 17.0], 5.0, 9);
     weather::specks(&mut canvas, time + 2.0, 60, v2(60.0, -150.0), v3(3.2, 1.2, 0.30), 2.6, 7);
     finish(&canvas, &Grade { bloom: 0.55, bloom_from: 0.80, vignette: 0.38, grain: 0.016, contrast: 1.06, saturation: 0.78, ..Grade::default() }, 0)

@@ -338,7 +338,7 @@ fn draw_lock(pen: &mut Pen, visage: &Visage, lock: &Lock) {
         pen.fill_inside(shape, tone.shade.lerp(tone.line, if visage.shaded { 0.45 } else { 0.25 }), &area);
     }
     for shape in lock.shines {
-        pen.fill_inside(shape, tone.shine.lerp(ground, 0.25), &area);
+        pen.fill_inside(shape, tone.shine.lerp(ground, 0.45), &area);
     }
     for [left, right] in &blades {
         // Each lock shows a little of its own edge near the tip. The rest belongs to the mass.

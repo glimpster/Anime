@@ -67,6 +67,8 @@ const SCENES: &[Scene] = &[
     Scene { name: "roof", draw: scenes::roof_dusk, face: Some([0.540, 0.36, 0.655, 0.585]) },
     Scene { name: "window", draw: scenes::window_night, face: Some([0.375, 0.36, 0.535, 0.76]) },
     Scene { name: "fire", draw: scenes::fireside, face: Some([0.517, 0.24, 0.640, 0.52]) },
+    Scene { name: "laughter", draw: scenes::laughter, face: Some([0.360, 0.36, 0.545, 0.76]) },
+    Scene { name: "storm", draw: scenes::storm, face: Some([0.450, 0.36, 0.630, 0.78]) },
     Scene { name: "meadow", draw: scenes::meadow_noon, face: None },
 ];
 

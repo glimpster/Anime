@@ -380,3 +380,29 @@ pub fn kagami() -> Person {
         },
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use genga::figure::{NAPE, eye_frame};
+    use genga::form::Stance;
+    use genga::sculpt::Sculpt;
+
+    #[test]
+    fn the_near_eye_keeps_its_place_and_a_natural_width_while_the_head_turns() {
+        for person in [lena(), kagami()] {
+            let head = Sculpt::new(&person.head);
+            let mut last = 1.0;
+            for degrees in 0..=90 {
+                let stance = Stance { turn: (degrees as f32).to_radians(), nod: 0.0, tilt: 0.0, pivot: NAPE };
+                // The chart moves places behind the edge of the face onto the edge. The near eye never lies there.
+                let moved = (head.chart(&stance)(person.eye_at) - stance.see(head.face(person.eye_at))).length();
+                assert!(moved < 0.5, "at {degrees} degrees the eye is {moved} away from its place");
+                let width = eye_frame(&head, &stance, person.eye_at, person.eye_size).across.length();
+                assert!((0.36..1.2).contains(&width), "at {degrees} degrees the eye has {width} of its width");
+                assert!((width - last).abs() < 0.08, "at {degrees} degrees the width jumps from {last} to {width}");
+                last = width;
+            }
+        }
+    }
+}
