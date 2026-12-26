@@ -8,6 +8,7 @@ pub mod groom;
 pub mod hair;
 pub mod lips;
 pub mod math;
+pub mod measure;
 pub mod pen;
 pub mod post;
 pub mod raster;

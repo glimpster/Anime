@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::io::{BufWriter, Error, Result, Write};
+use std::io::{BufReader, BufWriter, Error, Result, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 
@@ -13,6 +13,19 @@ pub fn write_png(path: &Path, bytes: &[u8], width: usize, height: usize) -> Resu
     let mut writer = encoder.write_header().map_err(Error::other)?;
     writer.write_image_data(bytes).map_err(Error::other)?;
     writer.finish().map_err(Error::other)
+}
+
+/// Reads a picture with 8 bits for each of the three colours, and gives back its bytes, width and height.
+pub fn read_png(path: &Path) -> Result<(Vec<u8>, usize, usize)> {
+    let mut reader = png::Decoder::new(BufReader::new(File::open(path)?)).read_info().map_err(Error::other)?;
+    let size = reader.output_buffer_size().ok_or_else(|| Error::other("the picture is too large"))?;
+    let mut bytes = vec![0; size];
+    let frame = reader.next_frame(&mut bytes).map_err(Error::other)?;
+    if (frame.color_type, frame.bit_depth) != (png::ColorType::Rgb, png::BitDepth::Eight) {
+        return Err(Error::other(format!("{} is not a picture with 8 bits for red, green and blue", path.display())));
+    }
+    bytes.truncate(frame.buffer_size());
+    Ok((bytes, frame.width as usize, frame.height as usize))
 }
 
 /// Sends finished frames to ffmpeg, which only compresses them.
