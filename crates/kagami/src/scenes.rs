@@ -79,15 +79,43 @@ const GARDEN_SHADE: Light = Light {
     spill: 0.9,
 };
 
+/// Drops fall into an open hand, burst and run off its edge.
+fn caught_rain(canvas: &mut Canvas, palm: V2, s: f32) {
+    let light = rgb(0xe4fff0) * 1.2;
+    for i in 0..11 {
+        let random = |k: i32| hash(i, k, 61);
+        let from = palm + v2((random(1) - 0.5) * 170.0, -60.0 - 330.0 * random(2)) * s;
+        canvas.ink(&[from, from + v2(-1.5, 30.0 + 34.0 * random(3)) * s], Nib::new(3.0 * s, 0.1, 0.9), light, 0.9);
+    }
+    for (x, y, burst) in [(-30.0, 2.0, 1.0), (30.0, -6.0, 0.7)] {
+        let at = palm + v2(x, y) * s;
+        for k in 0..5 {
+            let random = |n: i32| hash(k, n, 62 + x as i32);
+            let angle = lerp(-2.75, -0.40, (k as f32 + 0.2 + 0.6 * random(1)) / 5.0);
+            let direction = v2(angle.cos(), angle.sin());
+            let reach = lerp(18.0, 50.0, random(2)) * burst;
+            canvas.ink(&[at + direction * (reach * 0.3 * s), at + direction * (reach * s)], Nib::new(2.6 * s, 0.7, 0.2), light, 0.9);
+            let size = lerp(1.6, 3.6, random(3)) * burst * s;
+            canvas.fill_path(&Path::ellipse(at + direction * ((reach + lerp(8.0, 20.0, random(4))) * s), size, size * 1.2), light, 0.95);
+        }
+    }
+    for (x, y) in [(-46.0, 58.0), (6.0, 96.0), (52.0, 74.0)] {
+        let at = palm + v2(x, y) * s;
+        canvas.fill_path(&Path::ellipse(at, 3.0 * s, 4.6 * s), light, 0.85);
+        canvas.ink(&[at - v2(0.0, 14.0) * s, at], Nib::new(2.4 * s, 0.1, 1.0), light, 0.6);
+    }
+}
+
 pub fn garden_rain(time: f32, width: usize, height: usize) -> Vec<u8> {
     let scale = height as f32 / 1080.0;
     let mut canvas = garden(width, height);
     let scene = canvas.resized(480, 270);
-    canvas = canvas.defocused(2.2 * scale);
+    canvas = canvas.defocused(1.2 * scale);
     weather::rain(&mut canvas, time, 300, V3::splat(0.55), 0.35, -0.05, 9);
-    let (head, chest) = held(0.60, 0.08, 0.07);
-    let acting = Acting { costume: Some(&costumes::TRENCH), open: 0.80, gaze: v2(-7.0, 1.0), smile: 0.12, lead: 0.4, brows: v2(-0.25, 0.1), wind: Wind::STILL, scene: Some(&scene), ..Acting::calm(head, chest) };
-    set(&mut canvas, &Setting { person: &studies::shiori(), light: &GARDEN_SHADE, middle: v2(1240.0, 400.0), zoom: 1.08, air: (rgb(0x9fd0b4), 0.07) }, &acting);
+    let (head, chest) = held(0.66, 0.15, 0.10);
+    let acting = Acting { costume: Some(&costumes::TRENCH), open: 0.58, gaze: v2(-7.5, 5.0), smile: 0.40, lead: 0.4, brows: v2(-0.25, 0.1), wind: Wind::STILL, scene: Some(&scene), ..Acting::calm(head, chest) };
+    set(&mut canvas, &Setting { person: &studies::shiori(), light: &GARDEN_SHADE, middle: v2(1300.0, 400.0), zoom: 1.08, air: (rgb(0x9fd0b4), 0.04) }, &acting);
+    caught_rain(&mut canvas, v2(530.0, 706.0) * scale, scale);
     finish(&canvas, &Grade { bloom: 0.40, bloom_from: 0.80, vignette: 0.22, grain: 0.012, ..Grade::default() }, 0)
 }
 

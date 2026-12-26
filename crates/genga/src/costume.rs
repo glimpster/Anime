@@ -32,13 +32,15 @@ pub struct Piece {
     pub seams: &'static [&'static str],
     /// How far the piece throws a shadow on what lies below it.
     pub lift: f32,
+    /// Skin that joins two pieces, such as finger and palm, has no outline of its own.
+    pub outlined: bool,
     /// How much its own edges catch of each light from behind, 0..1.
     pub edge: [f32; 2],
 }
 
 impl Piece {
     pub const fn new(cloth: Cloth, shape: &'static str) -> Piece {
-        Piece { cloth, shape, other: &[], deeps: &[], lines: &[], seams: &[], lift: 0.0, edge: [0.0; 2] }
+        Piece { cloth, shape, other: &[], deeps: &[], lines: &[], seams: &[], lift: 0.0, outlined: true, edge: [0.0; 2] }
     }
 }
 
@@ -67,9 +69,11 @@ impl Costume {
                 for seam in piece.seams {
                     stitches(pen, seam, cloth.line.lerp(cloth.deep, 0.5));
                 }
-                let outline: Vec<V2> = pen.path(piece.shape).contours.concat();
-                let outline: Vec<V2> = outline.iter().chain(outline.first()).copied().collect();
-                pen.canvas.ink(&outline, Nib::even(2.5 * unit * pen.weight), cloth.line, 1.0);
+                if piece.outlined {
+                    let outline: Vec<V2> = pen.path(piece.shape).contours.concat();
+                    let outline: Vec<V2> = outline.iter().chain(outline.first()).copied().collect();
+                    pen.canvas.ink(&outline, Nib::even(2.5 * unit * pen.weight), cloth.line, 1.0);
+                }
             });
             let mut rims = light.rims;
             for (rim, share) in rims.iter_mut().zip(piece.edge) {
