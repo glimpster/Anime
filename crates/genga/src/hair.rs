@@ -18,6 +18,8 @@ pub struct Lock {
     pub full: f32,
     /// The share of a longer lock that this one covers. It continues the colours of that lock.
     span: [f32; 2],
+    /// The share of its length that is drawn. The rest goes around the head and out of sight.
+    seen: f32,
     /// Shadow that this lock throws on what lies below, 0..1.
     pub lift: f32,
     /// How strongly the lock shines along its length, 0..1. If empty, the place in the drawing decides.
@@ -96,11 +98,11 @@ impl Wind {
 
 impl Lock {
     pub fn new(half_width: f32, root: f32, belly: f32, spine: &str) -> Lock {
-        Lock { spine: curve(spine), half_width, root, belly, full: 1.45, span: [0.0, 1.0], lift: 1.0, gloss: Vec::new() }
+        Lock { spine: curve(spine), half_width, root, belly, full: 1.45, span: [0.0, 1.0], seen: 1.0, lift: 1.0, gloss: Vec::new() }
     }
 
     pub fn along(half_width: f32, root: f32, belly: f32, spine: Vec<V2>) -> Lock {
-        Lock { spine, half_width, root, belly, full: 1.45, span: [0.0, 1.0], lift: 1.0, gloss: Vec::new() }
+        Lock { spine, half_width, root, belly, full: 1.45, span: [0.0, 1.0], seen: 1.0, lift: 1.0, gloss: Vec::new() }
     }
 
     pub fn lifted(mut self, lift: f32) -> Lock {
@@ -123,6 +125,23 @@ impl Lock {
             *p = bend(*p);
         }
         self
+    }
+
+    /// Keeps the lock from its root up to a share of the length of the longest lock it belongs to.
+    pub fn until(mut self, share: f32) -> Option<Lock> {
+        let [from, to] = self.span;
+        let seen = saturate((share - from) / (to - from));
+        if seen * (to - from) < 0.08 {
+            return None;
+        }
+        let steps = self.spine.len() - 1;
+        self.spine = (0..=steps).map(|k| self.frame(k as f32 / steps as f32 * seen).0).collect();
+        if !self.gloss.is_empty() {
+            self.gloss = (0..=steps).map(|k| self.gloss_at(k as f32 / steps as f32 * seen)).collect();
+        }
+        self.span = [from, lerp(from, to, seen)];
+        self.seen = seen;
+        Some(self)
     }
 
     fn length(&self) -> f32 {
@@ -153,7 +172,7 @@ impl Lock {
                     (0..=steps).map(|k| self.gloss_at(lerp(start, end, k as f32 / steps as f32))).collect()
                 };
                 let width = self.half_width / count as f32 * (1.30 + 0.9 * random(4));
-                Lock { spine, half_width: width, root: 0.22, belly: 0.45, full: self.full.min(1.7), span: [start, end], lift: self.lift * 0.45, gloss }
+                Lock { spine, half_width: width, root: 0.22, belly: 0.45, full: self.full.min(1.7), span: [start, end], seen: 1.0, lift: self.lift * 0.45, gloss }
             })
             .collect()
     }
@@ -171,6 +190,7 @@ impl Lock {
     }
 
     fn half_at(&self, t: f32) -> f32 {
+        let t = t * self.seen;
         let shape = if t < self.belly {
             let s = t / self.belly;
             lerp(self.root, 1.0, s * (2.0 - s))

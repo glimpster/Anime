@@ -165,8 +165,8 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
 
     let mut near = colors.eye;
     near.ball = near.ball.lerp(near.ball_shade, 0.35);
-    eye::draw(pen, &FAR_EYE, &colors.eye, Glance { open: pose.open, gaze: v2(pose.gaze.x * 0.75, pose.gaze.y), scene: pose.scene, side: 1.0 });
-    eye::draw(pen, &NEAR_EYE, &near, Glance { open: pose.open, gaze: pose.gaze, scene: pose.scene, side: 1.0 });
+    eye::draw(pen, &FAR_EYE, &colors.eye, Glance { open: pose.open, gaze: v2(pose.gaze.x * 0.75, pose.gaze.y), scene: pose.scene, side: 1.0, squint: 0.0 });
+    eye::draw(pen, &NEAR_EYE, &near, Glance { open: pose.open, gaze: pose.gaze, scene: pose.scene, side: 1.0, squint: 0.0 });
     // Loose skin that hangs over the outer corner of the eye.
     pen.ink("78,-20 104,-13 122,2 130,16", Nib::new(2.4, 0.4, 0.3), line);
     pen.ink("-84,-19 -100,-10 -110,4", Nib::new(2.0, 0.4, 0.3), line);

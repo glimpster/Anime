@@ -270,7 +270,7 @@ impl Mask {
 
     pub fn scaled(mut self, strength: f32) -> Mask {
         for coverage in &mut self.coverage {
-            *coverage *= strength;
+            *coverage = saturate(*coverage * strength);
         }
         self
     }

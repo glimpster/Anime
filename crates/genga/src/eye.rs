@@ -88,6 +88,8 @@ fn pick(line: &[V2], t: f32) -> V2 {
 pub struct Glance<'a> {
     /// 0 is closed, 1 is the normal gaze.
     pub open: f32,
+    /// How far the cheek pushes the lower lid up, 0..1.
+    pub squint: f32,
     /// Moves the iris, in drawing units.
     pub gaze: V2,
     /// What the eye looks at. It mirrors in the lens.
@@ -97,10 +99,10 @@ pub struct Glance<'a> {
 }
 
 pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, glance: Glance) {
-    let Glance { open, gaze, scene, side } = glance;
+    let Glance { open, squint, gaze, scene, side } = glance;
     let shine = v2(shape.glint.x * side, shape.glint.y);
     let upper = between(shape.upper, shape.upper_closed, open);
-    let lower = between(shape.lower, shape.lower_closed, open);
+    let lower = between(shape.lower, shape.lower_closed, open * (1.0 - 0.42 * squint));
     let unit = pen.unit();
     let opening: Vec<V2> = upper.iter().copied().chain(lower.iter().rev().copied()).collect();
 

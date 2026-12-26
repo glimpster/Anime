@@ -79,6 +79,8 @@ struct Strand {
     order: f32,
     /// How much its middle faces the viewer, -1..1.
     facing: f32,
+    /// The share of its length, from the root, that faces the viewer.
+    seen: f32,
     light: f32,
     seed: i32,
 }
@@ -170,6 +172,7 @@ pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward
                     spread: tuft.spread,
                     order: mean(&spine, &|p| p.z) + tuft.layer * 40.0 + random(7) * 10.0,
                     facing,
+                    seen: outward.iter().take_while(|n| n.z > -0.05).count() as f32 / (STEPS + 1) as f32,
                     light: mean(&outward, &|n| n.dot(toward.normalized())),
                     seed,
                 });
@@ -195,13 +198,17 @@ pub fn dimmed(tone: &HairTone, light: f32) -> HairTone {
 impl Groomed {
     /// Draws the hair behind the head, or the hair in front of it.
     pub fn draw(&self, pen: &mut Pen, look: &HairLook, behind: bool) {
-        for strand in self.strands.iter().filter(|strand| (strand.facing < 0.0) == behind || behind) {
+        for strand in &self.strands {
             let light = if behind { 0.15 } else { smoothstep(-0.35, 0.35, strand.light) };
             // Shadow belongs to the whole mass of hair. Equal shadows on every lock would look like stripes.
             let shade = lerp(1.1, 0.35, light) * look.shade;
             let look = HairLook { tone: dimmed(&look.tone, light), shade, seed: look.seed + strand.seed, ..*look };
             let mut locks = vec![strand.lock.clone()];
             locks.extend(strand.lock.split(strand.split, strand.spread, strand.seed));
+            // A lock that is combed around the head shows its first part in front.
+            if !behind && strand.facing < 0.0 {
+                locks = locks.into_iter().filter_map(|lock| lock.until(strand.seen)).collect();
+            }
             draw_locks(pen, &locks, &look);
         }
     }

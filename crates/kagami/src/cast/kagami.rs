@@ -174,8 +174,8 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     near.ball_shade = near.ball_shade * 0.5;
     near.glow = rgb(0xff2e20);
     near.iris_low = rgb(0xa8241c);
-    eye::draw(pen, &FAR_EYE, &colors.eye, Glance { open: pose.open, gaze: v2(pose.gaze.x * 0.75, pose.gaze.y), scene: pose.scene, side: 1.0 });
-    eye::draw(pen, &NEAR_EYE, &near, Glance { open: pose.open, gaze: pose.gaze, scene: pose.scene, side: 1.0 });
+    eye::draw(pen, &FAR_EYE, &colors.eye, Glance { open: pose.open, gaze: v2(pose.gaze.x * 0.75, pose.gaze.y), scene: pose.scene, side: 1.0, squint: 0.0 });
+    eye::draw(pen, &NEAR_EYE, &near, Glance { open: pose.open, gaze: pose.gaze, scene: pose.scene, side: 1.0, squint: 0.0 });
     ink_all(pen, &["44,31 66,37 92,35", "36,24 46,32 58,38"], Nib::tapered(1.6), line);
     ink_all(pen, &["-54,28 -68,33 -86,31"], Nib::tapered(1.5), colors.skin_edge.lerp(line, 0.4));
 

@@ -16,14 +16,26 @@ pub struct Plan {
     pub back: &'static str,
     /// Depth at which each level is widest.
     pub middle: &'static str,
-    /// Roundness of the front half: 2 is an ellipse, higher values are boxier, lower ones more pointed.
-    pub square: &'static str,
+    pub round: Round,
     /// Lowers the front and raises the back, like the collar of a shirt. 0 is level.
     pub slant: f32,
     pub nose: Option<Nose>,
     /// Soft hills and hollows. Those beside the middle line exist on both sides.
     pub hills: &'static [Hill],
 }
+
+/// The course of the front half between the middle line and the side.
+#[derive(Clone, Copy, Debug)]
+pub enum Round {
+    /// 2 is an ellipse, higher values are boxier, lower ones more pointed.
+    Square(&'static str),
+    /// The third drawing of a model sheet: the far edge of the face when the head is turned by [`QUARTER`], measured
+    /// from the root of the nose. The form follows from the three drawings.
+    Quarter(&'static str),
+}
+
+/// How far the head is turned in a three-quarter view.
+pub const QUARTER: f32 = 0.60;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Nose {
@@ -92,6 +104,22 @@ fn height_at(share: f32, top: f32, bottom: f32) -> f32 {
     lerp(top, bottom, 0.5 - 0.5 * (share * PI).cos())
 }
 
+/// The exponent with which a section of the given half width and depth reaches `edge` in the three-quarter view.
+fn squareness(width: f32, depth: f32, edge: f32) -> f32 {
+    let (across, forward) = ((width * QUARTER.cos()).max(1e-3), (depth * QUARTER.sin()).max(1e-3));
+    // A section with the exponent p reaches as far as the norm with the exponent p / (p - 1).
+    let reach = |power: f32| {
+        let other = power / (power - 1.0);
+        (across.powf(other) + forward.powf(other)).powf(1.0 / other)
+    };
+    let (mut low, mut high) = (1.35, 7.0);
+    for _ in 0..24 {
+        let between = 0.5 * (low + high);
+        if reach(between) < edge { low = between } else { high = between }
+    }
+    0.5 * (low + high)
+}
+
 pub struct Sculpt {
     top: f32,
     bottom: f32,
@@ -110,14 +138,29 @@ impl Sculpt {
         let line = curve(plan.width);
         let (top, bottom) = (line[0].y, line[line.len() - 1].y);
         let course = |specification: &str| Course::new(specification, top, bottom);
+        let (width, front, middle) = (course(plan.width), course(plan.front), course(plan.middle));
+        let square = match plan.round {
+            Round::Square(specification) => course(specification),
+            Round::Quarter(specification) => {
+                let edge = course(specification);
+                let root = plan.nose.map_or(0.0, |nose| nose.root);
+                let bridge = front.at((1.0 - 2.0 * saturate((root - top) / (bottom - top))).acos() / PI) * QUARTER.sin();
+                let level = |i: usize| {
+                    let share = i as f32 / LEVELS as f32;
+                    let deep = middle.at(share);
+                    squareness(width.at(share), front.at(share) - deep, edge.at(share) + bridge - deep * QUARTER.sin())
+                };
+                Course((0..=LEVELS).map(level).collect())
+            }
+        };
         Sculpt {
             top,
             bottom,
-            width: course(plan.width),
-            front: course(plan.front),
+            width,
+            front,
             back: course(plan.back),
-            middle: course(plan.middle),
-            square: course(plan.square),
+            middle,
+            square,
             slant: plan.slant,
             nose: plan.nose,
             hills: plan.hills,
@@ -140,6 +183,15 @@ impl Sculpt {
 
     pub fn level(&self, share: f32) -> f32 {
         height_at(share, self.top, self.bottom)
+    }
+
+    /// The place on the right side of the head at a height and a depth, where an ear can grow.
+    pub fn beside(&self, y: f32, depth: f32) -> V3 {
+        let share = self.share(y);
+        let middle = self.middle.at(share);
+        let (reach, power) = if depth > middle { (self.front.at(share) - middle, self.square.at(share)) } else { (middle - self.back.at(share), BACK) };
+        let along = saturate((depth - middle).abs() / reach.max(1e-3));
+        v3(self.width.at(share) * (1.0 - along.powf(power)).powf(1.0 / power), y, depth)
     }
 
     fn share(&self, y: f32) -> f32 {
@@ -201,7 +253,7 @@ impl Sculpt {
         v3(s * reach, self.level(share), middle + c * reach)
     }
 
-    /// The head with its nose and the chosen hills.
+    /// The head without its nose, with the chosen hills.
     fn with_hills(&self, around: f32, height: f32, chosen: impl Fn(&Hill) -> bool) -> V3 {
         let p = self.smooth_surface(around, height);
         let p = p + v3(0.0, (p.z + 60.0) * self.slant, 0.0);
@@ -209,7 +261,6 @@ impl Sculpt {
         if forward < -0.35 {
             return p;
         }
-        let chart = v2(p.x, p.y);
         let hills: f32 = self
             .hills
             .iter()
@@ -221,7 +272,7 @@ impl Sculpt {
             .sum();
         let outward = v3(p.x, 0.0, (p.z - self.middle.at(height)).max(0.0)).normalized();
         let front = smoothstep(-0.35, 0.1, forward);
-        p + outward * (hills * front) + v3(0.0, 0.0, self.nose_at(chart) * front)
+        p + outward * (hills * front)
     }
 
     fn nose_at(&self, p: V2) -> f32 {
@@ -275,7 +326,8 @@ const BACK: f32 = 2.05;
 
 impl Form for Sculpt {
     fn surface(&self, around: f32, height: f32) -> V3 {
-        self.with_hills(around, height, |_| true)
+        let p = self.with_hills(around, height, |_| true);
+        p + v3(0.0, 0.0, self.nose_at(v2(p.x, p.y)) * smoothstep(-0.35, 0.1, around.cos()))
     }
 
     fn lit_surface(&self, around: f32, height: f32) -> V3 {
