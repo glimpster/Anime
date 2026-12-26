@@ -186,7 +186,7 @@ pub struct Rim {
 impl Light {
     /// Plain daylight, to judge a drawing.
     pub const STUDIO: Light =
-        Light { toward: v3(-0.55, -0.45, 0.62), border: 0.12, key: V3::splat(1.0), ambient: V3::splat(1.0), sky: V3::splat(1.0), rims: [None, None] };
+        Light { toward: v3(-0.50, -0.44, 0.74), border: 0.12, key: V3::splat(1.0), ambient: V3::splat(1.0), sky: V3::splat(1.0), rims: [None, None] };
 
     fn on_skin(&self, tone: &SkinTone) -> SkinTone {
         SkinTone {
@@ -274,6 +274,7 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         },
         ..*person
     };
+    let unit = pen.unit();
     let head = Sculpt::new(&person.head);
     let neck = Sculpt::new(&person.neck);
     let stance = acting.head;
@@ -322,6 +323,7 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         relief.add(COLLAR, &Open { form, gap }, &between);
     }
     let dark = relief.above(|spot| light.border - spot.normal.dot(toward)).joined(&relief.cast(toward, 170.0));
+    let dark = dark.calmed(&relief.mask(|_| 1.0), 1.5 * unit);
 
     for side in [-1.0, 1.0] {
         if stance.turn * side < 0.35 {
@@ -350,9 +352,8 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         contour(pen, &scalp, 1.8, toward, person.hair_tone.line);
         hair.draw(pen, &look, false);
     });
-    let unit = pen.unit();
     let fall = v2(-toward.x, -toward.y).normalized() * lerp(9.0, 17.0, 1.0 - toward.z.max(0.0));
-    let shadow = front.cast((fall + v2(0.0, 4.0)) * unit).inside(&skin);
+    let shadow = front.cast((fall + v2(0.0, 4.0)) * unit).calmed(&skin, 0.5 * unit);
     let darker = person.skin.shade / person.skin.lit.max(V3::splat(1e-3));
     pen.canvas.multiply(&shadow, darker, 0.9);
     // Wet eyes stay brighter than the skin around them, also in the shadow of the hair.
@@ -558,6 +559,13 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
                 let nostril = format!("{},{} {},{} {},{}", side * wide * 0.28, base - 3.0, side * wide * 0.62, base - 6.5, side * wide * 0.95, base - 3.0);
                 pen.ink(&nostril, Nib::tapered(1.8), tone.line.lerp(tone.shade, 0.25));
             }
+            // A turned soft nose shows no fold. A short line stands for its ridge.
+            let far = -stance.turn.signum();
+            let turned = smoothstep(0.15, 0.40, stance.turn.abs());
+            if turned > 0.0 && nose.sweep > 1.5 {
+                let ridge = format!("{},{} {},{} {},{}", far * wide * 0.42, tip - 14.0, far * wide * 0.60, tip - 6.0, far * wide * 0.50, tip + 2.0);
+                pen.ink(&ridge, Nib::tapered(2.2 * turned), tone.line.lerp(tone.shade, 0.2));
+            }
             let gleam = pen.mask_of(Path::ellipse(v2(-2.5, tip - 5.0), 2.6, 3.6)).softened(1.0 * unit);
             pen.canvas.fill(&gleam, V3::splat(1.0), 0.65);
         }
@@ -574,8 +582,8 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
         let across = (chart(at + v2(24.0, 0.0)) - chart(at - v2(24.0, 0.0))) * (1.0 / 48.0);
         // The far eye keeps more of its width than the form allows, and grows toward the nose, not over the edge.
         let shown = across.length().clamp(0.1, 1.0);
-        let wider = shown.max(0.62).powf(-0.52);
-        let middle = middle - across * (side * 16.0 * person.eye_size * (wider - 1.0) * smoothstep(0.95, 0.75, shown));
+        let wider = shown.max(0.45).powf(-0.62);
+        let middle = middle - across * (side * 30.0 * person.eye_size * (wider - 1.0) * smoothstep(0.95, 0.75, shown));
         let across = across * wider;
         let down = (chart(at + v2(0.0, 24.0)) - chart(at - v2(0.0, 24.0))) * (1.0 / 48.0);
         let local = |p: V2| {

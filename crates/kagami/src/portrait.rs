@@ -41,7 +41,7 @@ pub fn lena_evening(time: f32, width: usize, height: usize) -> Vec<u8> {
     let mut plate = backdrop::evening(width, height);
     city::river(&mut plate, backdrop::water_line(backdrop::EVENING_VIEW, height), V3::splat(1.0), time);
     let mut scene = plate.resized(480, 270);
-    scene.adjust(|_, _, p| [p[0] * 0.18, p[1] * 0.18, p[2] * 0.22, 1.0]);
+    scene.adjust(|_, _, p| [p[0] * 0.07, p[1] * 0.07, p[2] * 0.09, 1.0]);
     let mut canvas = plate.defocused(3.0 * scale);
     let place = Affine::scale(1.62 * scale, 1.62 * scale).then(Affine::translate(1090.0 * scale, 560.0 * scale));
     let acting = Acting {
@@ -52,7 +52,7 @@ pub fn lena_evening(time: f32, width: usize, height: usize) -> Vec<u8> {
         mouth: 0.0,
         smile: 0.35,
         brows: v2(0.0, 0.3),
-        wind: Wind { time: time + 0.4, swing: 24.0, push: v2(40.0, -12.0), period: 2.4 },
+        wind: Wind { time: time + 0.4, swing: 34.0, push: v2(120.0, -46.0), period: 2.4 },
         scene: Some(&scene),
     };
     figure::draw(&mut Pen::new(&mut canvas, place, 0), &people::lena(), &acting, &SUNSET);

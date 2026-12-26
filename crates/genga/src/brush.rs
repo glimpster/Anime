@@ -88,22 +88,19 @@ pub fn brow(pen: &mut Pen, course: &str, width: f32, color: V3, seed: i32) {
         let i = ((t * last) as usize).min(spine.len() - 2);
         spine[i].lerp(spine[i + 1], t * last - i as f32)
     };
-    let half = |t: f32| width * 0.5 * smoothstep(-0.10, 0.22, t) * (1.0 - t.powf(2.2));
+    let half = |t: f32| width * 0.5 * smoothstep(-0.09, 0.26, t) * (1.0 - t.powf(2.2));
     let side = |t: f32| (at((t + 0.02).min(1.0)) - at((t - 0.02).max(0.0))).normalized().perpendicular();
     let edge = |sign: f32| (0..=30).map(move |i| i as f32 / 30.0).map(move |t| (t, sign));
     let outline = edge(1.0).chain(edge(-1.0).collect::<Vec<_>>().into_iter().rev());
     let body = pen.mask_of(Path::polygon(outline.map(|(t, sign)| at(t) + side(t) * (sign * half(t))).collect()));
-    let (start, inner) = (pen.put(at(0.0)), pen.put(at(0.30)));
-    let along = inner - start;
-    let reach = along.dot(along).max(1e-3);
-    pen.canvas.fill_with(&body, |x, y| (color, lerp(0.55, 1.0, ((v2(x, y) - start).dot(along) / reach).clamp(0.0, 1.0))));
+    pen.canvas.fill(&body, color, 1.0);
 
     let up = if at(1.0).x > at(0.0).x { 1.0 } else { -1.0 };
-    for i in 0..34 {
+    for i in 0..26 {
         let random = |k: i32| hash(i, k, seed);
-        let t = (i as f32 + random(1)) / 34.0 * 0.86;
+        let t = (i as f32 + random(1)) / 26.0 * 0.80;
         let forward = (at((t + 0.05).min(1.0)) - at(t)).normalized();
-        let lift = lerp(0.62, 0.10, smoothstep(0.0, 0.45, t));
+        let lift = lerp(0.36, 0.08, smoothstep(0.0, 0.45, t));
         let base = at(t) + side(t) * (half(t) * lerp(-0.9, 0.9, random(2)));
         let size = width * lerp(0.6, 1.1, random(3)) * (1.0 - 0.4 * t);
         let tip = base + (forward + v2(forward.y, -forward.x) * (lift * up)).normalized() * size;

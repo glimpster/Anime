@@ -1,4 +1,4 @@
-use crate::math::{Affine, V2, lerp, noise2, saturate, v2};
+use crate::math::{Affine, V2, lerp, noise2, saturate, smoothstep, v2};
 use std::collections::HashMap;
 
 const CURVE_STEPS: usize = 14;
@@ -379,6 +379,17 @@ impl Mask {
         }
         rows.coverage = turned(&columns, height, width);
         rows
+    }
+
+    /// The same area drawn with a calmer line: corners and dents smaller than `size` pixels disappear. Where the mask
+    /// touches the edge of `area`, it keeps touching it.
+    pub fn calmed(&self, area: &Mask, size: f32) -> Mask {
+        let (soft, whole) = (self.softened(size), area.softened(size));
+        let edge = (0.25 / size.max(0.5)).min(0.4);
+        Mask::from_function(area.x, area.y, area.width, area.height, |x, y| {
+            let share = soft.at(x, y) / whole.at(x, y).max(1e-3);
+            smoothstep(0.5 - edge, 0.5 + edge, share) * area.at(x, y)
+        })
     }
 }
 
