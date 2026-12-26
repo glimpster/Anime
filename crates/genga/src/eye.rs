@@ -61,6 +61,10 @@ pub struct EyeShape {
     pub lash: [f32; 3],
     /// Where the lash line ends, measured from the outer corner.
     pub wing: V2,
+    /// Part of the lower lid that gets a line, from the inner corner 0 to the outer corner 1.
+    pub lower_line: [f32; 2],
+    /// Size of the pupil compared with the iris.
+    pub pupil: f32,
     /// Bundles of lashes: place on the lid 0..1 and the offset of the tip.
     pub spikes: &'static [(f32, V2)],
     pub glint: V2,
@@ -141,7 +145,7 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, glance: Glance) {
         let mirrored = disc(pen, v2(size.x * shine.x * 0.5, size.y * 0.22), v2(0.62, 0.40))
             .outside(&disc(pen, v2(-size.x * shine.x * 0.35, size.y * 0.02), v2(0.74, 0.56)));
         pen.canvas.fill(&mirrored.softened(0.7 * unit).inside(&inner), tone.glow, 0.75);
-        let pupil = disc(pen, v2(0.0, -size.y * 0.04), v2(0.42, 0.45));
+        let pupil = disc(pen, v2(0.0, -size.y * 0.04), v2(0.94, 1.0) * shape.pupil);
         pen.canvas.fill(&pupil.softened(1.2 * unit).inside(&ball), tone.pupil, 0.6);
         pen.canvas.fill(&pupil, tone.pupil, 1.0);
 
@@ -201,7 +205,7 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, glance: Glance) {
     pen.canvas.fill(&lash, tone.lash, 1.0);
     for (t, tip) in shape.spikes {
         let tip = v2(tip.x, lerp(-tip.y * 0.8 + 4.0, tip.y, open));
-        let (a, b) = (pick(&upper, t - 0.07), pick(&upper, t + 0.07));
+        let (a, b) = (pick(&upper, t - 0.04), pick(&upper, t + 0.04));
         let root = pick(&upper, *t);
         let hollow = |side: V2| side.lerp(root + tip, 0.42) + v2(0.0, 1.8);
         let flick = smooth_curve(&[a, hollow(a), root + tip]).into_iter().chain(smooth_curve(&[root + tip, hollow(b), b]));
@@ -217,9 +221,8 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, glance: Glance) {
         .collect();
     pen.ink_points(&gleam, Nib::tapered(1.3), tone.lash.lerp(tone.lash_soft, 0.55));
 
-    let outer: Vec<V2> = lower[lower.len() * 2 / 5..].to_vec();
-    pen.ink_points(&outer, Nib::new(2.6, 0.75, 0.1), tone.lash_soft.lerp(tone.lash, 0.45));
-    pen.ink_points(&lower[..lower.len() / 3], Nib::new(1.5, 0.1, 0.8), tone.crease);
+    let [from, to] = shape.lower_line.map(|share| (share * (lower.len() - 1) as f32) as usize);
+    pen.ink_points(&lower[from..=to], Nib::new(2.3, 0.45, 0.25), tone.lash_soft.lerp(tone.lash, 0.65));
     let crease = between(shape.crease, shape.crease_closed, open);
-    pen.ink_points(&crease, Nib::new(2.1, 0.45, 0.4), tone.crease);
+    pen.ink_points(&crease, Nib::new(1.7, 0.45, 0.4), tone.crease);
 }

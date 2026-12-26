@@ -3,7 +3,7 @@
 use genga::brush::{Guide, brow, grown, ink_all, shade, soft, stitches, strays};
 use genga::eye::{self, EyeShape, EyeTone, Glance};
 use genga::canvas::Canvas;
-use genga::hair::{HairLook, HairTone, Lock, Wind, draw_locks, on_new_cel};
+use genga::hair::{Gloss, HairLook, HairTone, Lock, Wind, draw_locks, on_new_cel};
 use genga::math::{Affine, V2, V3, rgb, smoothstep, v2};
 use genga::pen::Pen;
 use genga::raster::{Mask, Nib};
@@ -97,6 +97,8 @@ const NEAR_EYE: EyeShape = EyeShape {
     iris_size: v2(31.5, 37.0),
     lash: [0.8, 6.5, 8.5],
     wing: v2(13.0, -7.0),
+    lower_line: [0.4, 1.0],
+    pupil: 0.45,
     spikes: &[(0.84, v2(24.0, -8.0))],
     glint: v2(-0.36, -0.28),
     glint_size: v2(0.27, 0.24),
@@ -113,6 +115,8 @@ const FAR_EYE: EyeShape = EyeShape {
     iris_size: v2(24.0, 36.5),
     lash: [0.8, 6.0, 7.5],
     wing: v2(-8.0, -6.0),
+    lower_line: [0.4, 1.0],
+    pupil: 0.45,
     spikes: &[(0.86, v2(-15.0, -7.0))],
     glint: v2(-0.36, -0.28),
     glint_size: v2(0.27, 0.24),
@@ -317,7 +321,7 @@ fn shine(p: V2) -> f32 {
 }
 
 fn look<'a>(colors: &Colors, shine: &'a dyn Fn(V2) -> f32, seed: i32) -> HairLook<'a> {
-    HairLook { tone: colors.hair, light: v2(-0.86, -0.5), shine, strands: 0.12, line_width: 1.35, shade: 0.5, seed }
+    HairLook { tone: colors.hair, gloss: Gloss::Ring, light: v2(-0.86, -0.5), shine, strands: 0.12, line_width: 1.35, shade: 0.5, seed }
 }
 
 fn draw_ponytail(pen: &mut Pen, colors: &Colors, wind: &Wind) {

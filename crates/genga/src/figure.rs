@@ -5,10 +5,10 @@ use crate::canvas::Canvas;
 use crate::eye::{self, EyeShape, EyeTone, Glance};
 use crate::form::{Form, Relief, Stance};
 use crate::groom::{Tuft, dimmed, groom};
-use crate::hair::{HairLook, HairTone, Wind, on_new_cel};
+use crate::hair::{Gloss, HairLook, HairTone, Wind, on_new_cel};
 use crate::math::{V2, V3, keys, lerp, smoothstep, v2, v3};
 use crate::pen::Pen;
-use crate::raster::{Mask, Nib, Path, shape, stroke};
+use crate::raster::{Mask, Nib, Path, curve, shape, stroke};
 use crate::sculpt::{Open, Plan, Sculpt, Shell};
 
 /// Everything that makes a person look like this person.
@@ -31,6 +31,7 @@ pub struct Person {
     pub marks: &'static [&'static str],
     pub hair: &'static [Tuft],
     pub hair_tone: HairTone,
+    pub gloss: Gloss,
     /// How much of the eyes and brows shows through the hair in front of them, 0..1.
     pub sheer: f32,
     /// Lower edge of the scalp as "angle,height" from the front to the back.
@@ -105,6 +106,8 @@ pub struct Mouth {
     pub half_width: f32,
     /// Fullness of the upper and the lower lip.
     pub lips: [f32; 2],
+    /// How strongly the lips are coloured, 0..1.
+    pub tint: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -278,9 +281,10 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     let hair = groom(person.hair, &head, &stance, &acting.wind, toward);
     let look = HairLook {
         tone: person.hair_tone,
+        gloss: person.gloss,
         light: v2(toward.x, toward.y),
         shine: &|_| 0.0,
-        strands: 0.13,
+        strands: if person.gloss == Gloss::Ring { 0.13 } else { 0.028 },
         line_width: 1.3,
         shade: 0.5,
         seed: 7,
@@ -325,10 +329,10 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         }
     }
     draw_skin(pen, person, &relief, &dark, toward, NECK);
-    draw_base(pen, &person.outfit, &chest, &acting.chest, &relief, &dark);
+    draw_base(pen, &person.outfit, &chest, &acting.chest, &relief, &dark, toward);
     draw_panels(pen, person.outfit.panels.iter().filter(|panel| !panel.outer), light, &chest, &acting.chest, &relief, &dark);
     if let Some((form, collar)) = &collar {
-        draw_collar(pen, form, collar, &between, &relief, &dark);
+        draw_collar(pen, form, collar, &between, &relief, &dark, toward);
     }
     draw_panels(pen, person.outfit.panels.iter().filter(|panel| panel.outer), light, &chest, &acting.chest, &relief, &dark);
     draw_skin(pen, person, &relief, &dark, toward, HEAD);
@@ -342,11 +346,8 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
 
     let mut front_eyes = Vec::new();
     let front = on_new_cel(pen, |pen| {
-        pen.canvas.fill(&scalp, dimmed(&person.hair_tone, 0.55).root, 1.0);
-        for line in scalp.outlines() {
-            let closed: Vec<V2> = line.iter().chain(line.first()).copied().collect();
-            pen.canvas.ink(&closed, Nib::even(1.8 * pen.unit() * pen.weight), person.hair_tone.line, 1.0);
-        }
+        pen.canvas.fill(&scalp, dimmed(&person.hair_tone, 0.85).root, 1.0);
+        contour(pen, &scalp, 1.8, toward, person.hair_tone.line);
         hair.draw(pen, &look, false);
     });
     let unit = pen.unit();
@@ -390,10 +391,34 @@ fn draw_skin(pen: &mut Pen, person: &Person, relief: &Relief, dark: &Mask, towar
         if spot.part == part { away.max(covered) } else { 0.0 }
     });
     pen.canvas.fill(&deep.inside(&dark), tone.deep, 0.8);
-    let nib = Nib::even(2.3 * unit * pen.weight);
-    for line in skin.outlines() {
-        let closed: Vec<V2> = line.iter().chain(line.first()).copied().collect();
-        pen.canvas.ink(&closed, nib, tone.line, 1.0);
+    contour(pen, &skin, 2.2, toward, tone.line);
+}
+
+/// Inks the outline of an area. The line swells where the form turns away from the light, as if drawn with a pen.
+fn contour(pen: &mut Pen, area: &Mask, width: f32, toward: V3, color: V3) {
+    let width = width * pen.unit() * pen.weight;
+    let from_light = (v2(0.0, 0.55) - v2(toward.x, toward.y)).normalized();
+    for line in area.outlines() {
+        let count = line.len();
+        if count < 8 {
+            continue;
+        }
+        let turn: f32 = (0..count).map(|i| line[i].x * line[(i + 1) % count].y - line[(i + 1) % count].x * line[i].y).sum();
+        let normal = |i: usize| {
+            let reach = 4.min(count / 3);
+            (line[(i + reach) % count] - line[(i + count - reach) % count]).normalized().perpendicular() * -turn.signum()
+        };
+        let edge = |side: f32| -> Vec<V2> {
+            (0..count)
+                .map(|i| {
+                    let out = normal(i);
+                    line[i] + out * (side * 0.5 * width * lerp(0.55, 1.35, smoothstep(-0.8, 0.9, out.dot(from_light))))
+                })
+                .collect()
+        };
+        let (outer, mut inner) = (edge(1.0), edge(-1.0));
+        inner.reverse();
+        pen.canvas.fill_path(&Path { contours: vec![outer, inner] }, color, 1.0);
     }
 }
 
@@ -407,8 +432,7 @@ fn lay_cloth(pen: &mut Pen, cloth: &Cloth, area: &Mask, dark: &Mask) {
     pen.canvas.fill_with(&dark, |x, y| (cloth.deep, 0.7 * smoothstep(0.6, 1.0, deep.at(x as i32, y as i32))));
 }
 
-fn draw_base(pen: &mut Pen, outfit: &Outfit, chest: &Sculpt, stance: &Stance, relief: &Relief, dark: &Mask) {
-    let unit = pen.unit();
+fn draw_base(pen: &mut Pen, outfit: &Outfit, chest: &Sculpt, stance: &Stance, relief: &Relief, dark: &Mask, toward: V3) {
     let body = relief.part(CHEST);
     lay_cloth(pen, &outfit.base, &body, dark);
     let chart = chest.chart(stance);
@@ -418,10 +442,7 @@ fn draw_base(pen: &mut Pen, outfit: &Outfit, chest: &Sculpt, stance: &Stance, re
             pen.fill_inside(fold, outfit.base.shade, &body);
         }
     }
-    for line in body.outlines() {
-        let closed: Vec<V2> = line.iter().chain(line.first()).copied().collect();
-        pen.canvas.ink(&closed, Nib::even(2.4 * unit * pen.weight), outfit.base.line, 1.0);
-    }
+    contour(pen, &body, 2.3, toward, outfit.base.line);
 }
 
 fn draw_panels<'a>(
@@ -465,7 +486,7 @@ fn draw_panels<'a>(
     }
 }
 
-fn draw_collar(pen: &mut Pen, form: &Sculpt, collar: &Collar, stance: &Stance, relief: &Relief, dark: &Mask) {
+fn draw_collar(pen: &mut Pen, form: &Sculpt, collar: &Collar, stance: &Stance, relief: &Relief, dark: &Mask, toward: V3) {
     let unit = pen.unit();
     let area = relief.part(COLLAR);
     let cloth = &collar.cloth;
@@ -492,14 +513,11 @@ fn draw_collar(pen: &mut Pen, form: &Sculpt, collar: &Collar, stance: &Stance, r
             }
         }
     }
-    for line in area.outlines() {
-        let closed: Vec<V2> = line.iter().chain(line.first()).copied().collect();
-        pen.canvas.ink(&closed, Nib::even(2.3 * unit * pen.weight), cloth.line, 1.0);
-    }
+    contour(pen, &area, 2.2, toward, cloth.line);
 }
 
 fn draw_ear(pen: &mut Pen, person: &Person, head: &Sculpt, stance: &Stance, side: f32, toward: V3) {
-    let (root, _) = head.around(side * 1.72, 8.0, -4.0);
+    let (root, _) = head.around(side * 1.72, 8.0, -4.0, 0.62);
     let along = v3(side * 0.50, 0.0, -0.86);
     let place = |p: V2| stance.see(root + along * p.x + v3(0.0, p.y - 8.0, 0.0));
     let normal = stance.rotate(v3(side * 0.86, 0.0, 0.50));
@@ -523,7 +541,7 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
     pen.canvas.fill(&relief.folds(HEAD, 2.2 * pen.weight), tone.line, 1.0);
     {
         let mut pen = pen.with_bend(&chart);
-        for mark in person.marks {
+        for mark in person.marks.iter().filter(|mark| curve(mark).iter().all(|p| faces_us(*p))) {
             pen.ink_inside(mark, Nib::tapered(1.6), tone.line.lerp(tone.shade, 0.45), skin);
         }
     }
@@ -554,12 +572,16 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
         // An eye drawn fully around the curve of the face looks squeezed on the far side. Animators keep it flatter.
         let middle = chart(at);
         let across = (chart(at + v2(24.0, 0.0)) - chart(at - v2(24.0, 0.0))) * (1.0 / 48.0);
-        let across = across * across.length().max(0.1).powf(-0.4);
+        // The far eye keeps more of its width than the form allows, and grows toward the nose, not over the edge.
+        let shown = across.length().clamp(0.1, 1.0);
+        let wider = shown.max(0.62).powf(-0.52);
+        let middle = middle - across * (side * 16.0 * person.eye_size * (wider - 1.0) * smoothstep(0.95, 0.75, shown));
+        let across = across * wider;
         let down = (chart(at + v2(0.0, 24.0)) - chart(at - v2(0.0, 24.0))) * (1.0 / 48.0);
         let local = |p: V2| {
             let p = p * person.eye_size;
             let round = chart(v2(at.x + p.x * side, at.y + p.y));
-            round.lerp(middle + across * (p.x * side) + down * p.y, 0.75)
+            round.lerp(middle + across * (p.x * side) + down * p.y, 0.85)
         };
         let mut cel = on_new_cel(pen, |pen| {
             let mut pen = pen.with_bend(&local);
@@ -604,7 +626,7 @@ fn draw_glasses(pen: &mut Pen, glasses: &Glasses, eye_at: V2, head: &Sculpt, sta
         let hinge = on_rim(side, -0.35);
         if stance.rotate(v3(side, 0.0, 0.0)).z > 0.02 {
             let start = v3(hinge.x, hinge.y, front - hinge.x * hinge.x * 0.0018);
-            let (end, _) = head.around(side * 1.72, -14.0, 5.0);
+            let (end, _) = head.around(side * 1.72, -14.0, 5.0, 0.62);
             let arm = [start, start.lerp(end, 0.12) + v3(side * 6.0, 0.0, 0.0), end].map(|p| pen.place.apply(stance.see(p)));
             pen.canvas.ink(&arm, nib, glasses.color, 1.0);
         }
@@ -619,7 +641,7 @@ fn draw_glasses(pen: &mut Pen, glasses: &Glasses, eye_at: V2, head: &Sculpt, sta
 
 fn draw_mouth(pen: &mut Pen, person: &Person, acting: &Acting) {
     let tone = &person.skin;
-    let Mouth { y, half_width: w, lips } = person.mouth;
+    let Mouth { y, half_width: w, lips, .. } = person.mouth;
     let up = acting.smile * 8.0;
     let low = acting.mouth * 24.0;
     let corner = y - up;
@@ -636,11 +658,11 @@ fn draw_mouth(pen: &mut Pen, person: &Person, acting: &Acting) {
     }
     let [upper, lower] = lips;
     let lip = pen.mask(&format!("{},{corner}! {},{} 0,{} {},{} {w},{corner}! 0,{}", -w, -w * 0.35, y - upper, y - upper * 0.7, w * 0.35, y - upper, y + 1.0));
-    pen.canvas.fill(&lip.softened(0.6 * pen.unit()), tone.lip, 0.6);
+    pen.canvas.fill(&lip.softened(0.6 * pen.unit()), tone.lip, 0.75 * person.mouth.tint);
     let under = pen.mask(&format!("{},{} 0,{} {},{} {},{} {},{}", -w * 0.8, y + low + 2.0, y + low + 3.0, w * 0.8, y + low + 2.0, w * 0.4, y + low + lower, -w * 0.4, y + low + lower));
-    pen.canvas.fill(&under.softened(1.6 * pen.unit()), tone.lip, 0.42);
+    pen.canvas.fill(&under.softened(1.6 * pen.unit()), tone.lip, 0.55 * person.mouth.tint);
     let gleam = pen.mask_of(Path::ellipse(v2(-3.0, y + low + lower * 0.55), w * 0.22, 1.6)).softened(0.8 * pen.unit());
-    pen.canvas.fill(&gleam, V3::splat(1.0), 0.5);
+    pen.canvas.fill(&gleam, V3::splat(1.0), 0.5 * person.mouth.tint);
     pen.ink(&format!("{},{corner} {},{} 0,{} {},{} {w},{corner}", -w, -w * 0.45, y - 0.5, y + 1.8, w * 0.45, y - 0.5), Nib::new(2.3, 0.3, 0.3), tone.line);
     let shadow = format!("{},{}! 0,{} {},{}! 0,{}", -w * 0.42, y + low + lower + 3.0, y + low + lower + 1.5, w * 0.42, y + low + lower + 3.0, y + low + lower + 7.5);
     pen.fill(&shadow, tone.shade);

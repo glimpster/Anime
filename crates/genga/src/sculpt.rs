@@ -45,10 +45,17 @@ pub struct Hill {
     pub at: V2,
     pub size: V2,
     pub rise: f32,
+    /// Whether the hill also changes the shadows, not only the outline.
+    pub shaded: bool,
+}
+
+/// A hill that shows in the outline only.
+pub const fn hint(x: f32, y: f32, width: f32, height: f32, rise: f32) -> Hill {
+    Hill { shaded: false, ..hill(x, y, width, height, rise) }
 }
 
 pub const fn hill(x: f32, y: f32, width: f32, height: f32, rise: f32) -> Hill {
-    Hill { at: v2(x, y), size: v2(width, height), rise }
+    Hill { at: v2(x, y), size: v2(width, height), rise, shaded: true }
 }
 
 /// A course that is quick to read at any height.
@@ -118,9 +125,10 @@ impl Sculpt {
     }
 
     /// The point at an angle around the upright axis and at a height, without nose and hills, pushed outward by `gap`.
-    /// Also gives the direction outward. Below the jaw, hair hangs as if the cheeks went on.
-    pub fn around(&self, angle: f32, y: f32, gap: f32) -> (V3, V3) {
-        let cheek = lerp(self.top, self.bottom, 0.62);
+    /// Also gives the direction outward. Below the share `follow` of the height, the
+    /// surface goes straight down: 0.62 follows the neck a little, 0.45 lets long hair hang from the widest place.
+    pub fn around(&self, angle: f32, y: f32, gap: f32, follow: f32) -> (V3, V3) {
+        let cheek = lerp(self.top, self.bottom, follow);
         let p = v3(0.0, y.max(cheek) - cheek, 0.0) + self.smooth_surface(angle, self.share(y.min(cheek)));
         let widest = lerp(self.top, self.bottom, 0.40);
         let middle = self.middle.at(self.share(y.clamp(widest, cheek)));
@@ -193,6 +201,29 @@ impl Sculpt {
         v3(s * reach, self.level(share), middle + c * reach)
     }
 
+    /// The head with its nose and the chosen hills.
+    fn with_hills(&self, around: f32, height: f32, chosen: impl Fn(&Hill) -> bool) -> V3 {
+        let p = self.smooth_surface(around, height);
+        let p = p + v3(0.0, (p.z + 60.0) * self.slant, 0.0);
+        let forward = around.cos();
+        if forward < -0.35 {
+            return p;
+        }
+        let chart = v2(p.x, p.y);
+        let hills: f32 = self
+            .hills
+            .iter()
+            .filter(|hill| chosen(hill))
+            .map(|hill| {
+                let off = v2((p.x.abs() - hill.at.x) / hill.size.x, (p.y - hill.at.y) / hill.size.y);
+                hill.rise * (-off.dot(off)).exp()
+            })
+            .sum();
+        let outward = v3(p.x, 0.0, (p.z - self.middle.at(height)).max(0.0)).normalized();
+        let front = smoothstep(-0.35, 0.1, forward);
+        p + outward * (hills * front) + v3(0.0, 0.0, self.nose_at(chart) * front)
+    }
+
     fn nose_at(&self, p: V2) -> f32 {
         let Some(nose) = &self.nose else { return 0.0 };
         let down = saturate((p.y - nose.root) / (nose.tip - nose.root));
@@ -216,7 +247,7 @@ impl Form for Shell<'_> {
     fn surface(&self, around: f32, height: f32) -> V3 {
         let [crown, side] = self.gaps;
         let y = self.head.level(height);
-        self.head.around(around, y, lerp(crown, side, smoothstep(-190.0, -90.0, y))).0
+        self.head.around(around, y, lerp(crown, side, smoothstep(-160.0, -80.0, y)), 0.62).0
     }
 }
 
@@ -244,23 +275,10 @@ const BACK: f32 = 2.05;
 
 impl Form for Sculpt {
     fn surface(&self, around: f32, height: f32) -> V3 {
-        let p = self.smooth_surface(around, height);
-        let p = p + v3(0.0, (p.z + 60.0) * self.slant, 0.0);
-        let forward = around.cos();
-        if forward < -0.35 {
-            return p;
-        }
-        let chart = v2(p.x, p.y);
-        let hills: f32 = self
-            .hills
-            .iter()
-            .map(|hill| {
-                let off = v2((p.x.abs() - hill.at.x) / hill.size.x, (p.y - hill.at.y) / hill.size.y);
-                hill.rise * (-off.dot(off)).exp()
-            })
-            .sum();
-        let outward = v3(p.x, 0.0, (p.z - self.middle.at(height)).max(0.0)).normalized();
-        let front = smoothstep(-0.35, 0.1, forward);
-        p + outward * (hills * front) + v3(0.0, 0.0, self.nose_at(chart) * front)
+        self.with_hills(around, height, |_| true)
+    }
+
+    fn lit_surface(&self, around: f32, height: f32) -> V3 {
+        self.with_hills(around, height, |hill| hill.shaded)
     }
 }

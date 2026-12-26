@@ -2,7 +2,7 @@
 
 use crate::cast::people;
 use crate::{backdrop, city, weather};
-use genga::canvas::{Canvas, Paint};
+use genga::canvas::Paint;
 use genga::figure::{self, Acting, Light, NAPE, Rim, SPINE};
 use genga::form::Stance;
 use genga::hair::Wind;

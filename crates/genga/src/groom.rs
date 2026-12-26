@@ -23,6 +23,8 @@ pub struct Tuft {
     pub root: f32,
     /// Higher layers lie on top of lower ones.
     pub layer: f32,
+    /// Long hair that hangs straight down instead of following the neck.
+    pub hanging: bool,
     /// Also grows on the other side of the head.
     pub mirrored: bool,
     /// How unequal the locks are, 0..1.
@@ -37,10 +39,13 @@ pub struct Tuft {
 
 impl Tuft {
     pub const fn new(from: &'static str, to: &'static str, count: usize, half_width: f32) -> Tuft {
-        Tuft { from, to, count, half_width, split: 3, spread: 1.35, root: 0.45, layer: 0.0, mirrored: false, loose: 0.5, wave: 0.0, airy: 1.0, full: 1.45 }
+        Tuft { from, to, count, half_width, split: 3, spread: 1.35, root: 0.45, layer: 0.0, hanging: false, mirrored: false, loose: 0.5, wave: 0.0, airy: 1.0, full: 1.45 }
     }
     pub const fn both(self) -> Tuft {
         Tuft { mirrored: true, ..self }
+    }
+    pub const fn hanging(self) -> Tuft {
+        Tuft { hanging: true, ..self }
     }
     pub const fn on(self, layer: f32) -> Tuft {
         Tuft { layer, ..self }
@@ -114,6 +119,7 @@ pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward
     for (number, tuft) in style.iter().enumerate() {
         let (from, to) = (guide(tuft.from), guide(tuft.to));
         let wind = Wind { swing: wind.swing * tuft.airy, push: wind.push * tuft.airy, ..*wind };
+        let follow = if tuft.hanging { 0.45 } else { 0.62 };
         let sides: &[f32] = if tuft.mirrored { &[1.0, -1.0] } else { &[1.0] };
         for side in sides {
             for i in 0..tuft.count {
@@ -132,7 +138,7 @@ pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward
                     let on = |line: &[V3]| line[row].lerp(line[row + 1], place - row as f32);
                     let p = on(&from).lerp(on(&to), share);
                     let angle = (p.x + bow * t * t) * side;
-                    let (point, out) = head.around(angle.to_radians(), p.y, p.z + random(4) * 14.0 * smoothstep(0.0, 0.5, t));
+                    let (point, out) = head.around(angle.to_radians(), p.y, p.z + random(4) * 14.0 * smoothstep(0.0, 0.5, t), follow);
                     // Neighbouring locks swing almost together, so a wave runs through the whole tuft.
                     let phase = t * 8.5 + share * 1.6 * side + random(9) * 1.2;
                     let across = v3(out.z, 0.0, -out.x) * (phase.sin() * tuft.wave * smoothstep(0.25, 0.8, t));

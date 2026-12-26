@@ -19,6 +19,12 @@ pub trait Form: Sync {
     /// `x` grows to the right, `y` down and `z` toward the viewer.
     fn surface(&self, around: f32, height: f32) -> V3;
 
+    /// The surface that the light falls on. Animators leave small forms such as the lips out of the shadows, although
+    /// they show in the outline.
+    fn lit_surface(&self, around: f32, height: f32) -> V3 {
+        self.surface(around, height)
+    }
+
     /// Whether the form has cloth or skin at this place. An open collar has a gap in front.
     fn has(&self, _around: f32, _height: f32) -> bool {
         true
@@ -105,20 +111,25 @@ impl Relief {
     }
 
     pub fn add(&mut self, part: u8, form: &dyn Form, stance: &Stance) {
-        let points: Vec<V3> = (0..=ROWS)
-            .into_par_iter()
-            .flat_map_iter(|row| {
-                (0..=COLUMNS).map(move |column| stance.apply(form.surface(column as f32 / COLUMNS as f32 * TAU - PI, row as f32 / ROWS as f32)))
-            })
-            .collect();
-        let at = |row: usize, column: usize| points[row * (COLUMNS + 1) + column];
+        let net = |surface: &(dyn Fn(f32, f32) -> V3 + Sync)| -> Vec<V3> {
+            (0..(ROWS + 1) * (COLUMNS + 1))
+                .into_par_iter()
+                .map(|i| {
+                    let (row, column) = (i / (COLUMNS + 1), i % (COLUMNS + 1));
+                    stance.apply(surface(column as f32 / COLUMNS as f32 * TAU - PI, row as f32 / ROWS as f32))
+                })
+                .collect()
+        };
+        let points = net(&|around, height| form.surface(around, height));
+        let lit = net(&|around, height| form.lit_surface(around, height));
+        let at = |row: usize, column: usize| lit[row * (COLUMNS + 1) + column];
         let place = self.place;
-        let at = &at;
+        let (at, points) = (&at, &points);
         let corners: Vec<Corner> = (0..=ROWS)
             .into_par_iter()
             .flat_map_iter(|row| {
                 (0..=COLUMNS).map(move |column| {
-                    let p = at(row, column);
+                    let p = points[row * (COLUMNS + 1) + column];
                     let (left, right) = (if column == 0 { COLUMNS - 1 } else { column - 1 }, if column == COLUMNS { 1 } else { column + 1 });
                     // At the poles the ring shrinks to a point, so the neighbour ring gives the direction around.
                     let ring = row.clamp(1, ROWS - 1);
@@ -248,9 +259,15 @@ impl Relief {
     /// Lines where one place of a form hides another place of the same form, such as the ridge of a turned nose.
     /// The line fades where the two places meet, like a lifted pen.
     pub fn folds(&self, part: u8, width: f32) -> Mask {
+        let step = 1.0 / self.unit();
+        // A surface seen edge-on also falls off quickly. Only a larger difference than its slope explains is a fold.
+        let slope = |spot: &Spot| (1.0 / spot.normal.z.max(0.06).powi(2) - 1.0).sqrt() * step;
         let jump = |a: &Spot, x: usize, y: usize| {
             let b = &self.spots[y.min(self.height - 1) * self.width + x.min(self.width - 1)];
-            if a.part == part && b.part == part { smoothstep(2.0, 16.0, (a.depth - b.depth).abs()) } else { 0.0 }
+            if a.part != part || b.part != part {
+                return 0.0;
+            }
+            smoothstep(2.0, 16.0, (a.depth - b.depth).abs() - 3.0 * slope(a).max(slope(b)))
         };
         let edge = self.fine_mask(|x, y| {
             let spot = &self.spots[y * self.width + x];

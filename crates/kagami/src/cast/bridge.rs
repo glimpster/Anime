@@ -1,7 +1,7 @@
 //! Mira from behind on the Iron Footbridge, small in the picture. Units: her feet stand at the origin, she is 172 tall.
 
 use genga::brush::{Guide, grown, ink_all};
-use genga::hair::{HairLook, HairTone, Wind, draw_locks};
+use genga::hair::{Gloss, HairLook, HairTone, Wind, draw_locks};
 use genga::math::{Affine, V2, V3, hash, lerp, rgb, v2};
 use genga::pen::Pen;
 use genga::raster::{Nib, Path};
@@ -83,7 +83,7 @@ pub fn mira_from_behind(pen: &mut Pen, wind: &Wind) {
     pen.ink("-7.5,-150! 0,-147.5 7.5,-150! 10.5,-140 0,-136 -10.5,-140! -7.5,-150!", Nib::even(0.7), line);
 
     let dim = |_: V2| 0.0;
-    let look = HairLook { tone, light: v2(-0.86, -0.5), shine: &dim, strands: 1.1, line_width: 0.42, shade: 0.5, seed: 4 };
+    let look = HairLook { tone, gloss: Gloss::Ring, light: v2(-0.86, -0.5), shine: &dim, strands: 1.1, line_width: 0.42, shade: 0.5, seed: 4 };
     let tail: [Guide; 6] = [
         (2.4, "1.5,-160.5 9,-164 21,-160 35,-151 52,-150", 3, 1.6),
         (3.0, "1.5,-160.5 9,-160.5 20,-152 33,-140 49,-136", 3, 1.6),

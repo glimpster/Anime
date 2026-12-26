@@ -44,8 +44,20 @@ impl HairTone {
     }
 }
 
+/// How light shows on hair.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Gloss {
+    /// A ring of many small lights around the head.
+    Ring,
+    /// Long pointed lights that follow the locks.
+    Streaks,
+    /// Flat hair with a few short dashes.
+    Dashes,
+}
+
 pub struct HairLook<'a> {
     pub tone: HairTone,
+    pub gloss: Gloss,
     /// Direction toward the light in drawing units.
     pub light: V2,
     /// How strongly the hair shines at a place of the drawing, 0..1. A band across the head forms the ring of light.
@@ -239,7 +251,6 @@ impl Lock {
             pen.canvas.fill(&shape, tone.shade, 0.92);
         }
 
-        let pixels = unit * self.half_width * 2.0;
         let count = (self.half_width * 2.0 * look.strands).ceil() as i32;
         for i in 0..count {
             let pick = |k: i32| hash(seed * 37 + i, k, look.seed + 11);
@@ -253,7 +264,24 @@ impl Lock {
             pen.canvas.fill(&strand, if light { tone.shine } else { tone.strand }, if light { 0.22 } else { 0.7 });
         }
 
-        let count = (pixels / (3.4 * unit)).ceil() as i32;
+        match look.gloss {
+            Gloss::Ring => self.draw_ring(pen, look, seed, &mask),
+            Gloss::Streaks => self.draw_streaks(pen, look, seed, &mask, away),
+            Gloss::Dashes => self.draw_dash(pen, look, seed, &mask),
+        }
+
+        for side in [-1.0, 1.0] {
+            let weight = if side == away { 1.25 } else { 0.8 };
+            // Where a lock grows out of another one, no line shows its beginning.
+            let from = if self.span[0] > 0.0 { lerp(0.35, 0.6, random(7 + side as i32)) } else { lerp(0.04, 0.3, random(7 + side as i32)) };
+            let line: Vec<V2> = self.line(from, 1.0, |_| side).iter().map(|p| pen.put(*p)).collect();
+            pen.canvas.ink(&line, Nib::new(look.line_width * unit * pen.weight * weight, 0.5, 0.12), tone.line, 1.0);
+        }
+    }
+
+    fn draw_ring(&self, pen: &mut Pen, look: &HairLook, seed: i32, mask: &Mask) {
+        let (unit, tone) = (pen.unit(), &look.tone);
+        let count = (self.half_width * 2.0 / 3.4).ceil() as i32;
         for i in 0..count {
             let pick = |k: i32| hash(seed * 53 + i, k, look.seed + 29);
             let side = (i as f32 + 0.5 + (pick(1) - 0.5)) / count as f32 * 2.0 - 1.0;
@@ -269,14 +297,44 @@ impl Lock {
             let shine = pen.canvas.mask(&stroke(&line, nib)).inside(&mask);
             pen.canvas.fill(&shine, tone.shine, lerp(0.45, 0.95, pick(4)));
         }
+    }
 
-        for side in [-1.0, 1.0] {
-            let weight = if side == away { 1.25 } else { 0.8 };
-            // Where a lock grows out of another one, no line shows its beginning.
-            let from = if self.span[0] > 0.0 { lerp(0.35, 0.6, random(7 + side as i32)) } else { lerp(0.04, 0.3, random(7 + side as i32)) };
-            let line: Vec<V2> = self.line(from, 1.0, |_| side).iter().map(|p| pen.put(*p)).collect();
-            pen.canvas.ink(&line, Nib::new(look.line_width * unit * pen.weight * weight, 0.5, 0.12), tone.line, 1.0);
+    /// One or two long lights, pointed at both ends, that lean toward the light side of the lock.
+    fn draw_streaks(&self, pen: &mut Pen, look: &HairLook, seed: i32, mask: &Mask, away: f32) {
+        let random = |k: i32| hash(seed, k, look.seed + 91);
+        if self.half_width < 4.0 || random(1) < 0.25 {
+            return;
         }
+        let count = if self.half_width > 14.0 { 2 } else { 1 };
+        for i in 0..count {
+            let pick = |k: i32| hash(seed * 7 + i, k, look.seed + 92);
+            let from = lerp(0.02, 0.22, pick(1));
+            let to = lerp(0.55, 0.88, pick(2));
+            let middle = -away * lerp(0.05, 0.75, (i as f32 + pick(3)) / count as f32);
+            let half = lerp(0.10, 0.28, pick(4));
+            let shape = self.ribbon(from, to, |t| {
+                let s = (t - from) / (to - from);
+                let swell = (s * std::f32::consts::PI).sin().max(0.0).powf(0.8) * half;
+                (middle - swell, middle + swell)
+            });
+            let light = lerp(0.35, 1.0, self.gloss.iter().copied().fold(0.0, f32::max));
+            pen.canvas.fill(&pen.mask_of(shape).inside(mask), look.tone.shine, light * lerp(0.5, 0.9, pick(5)));
+        }
+    }
+
+    fn draw_dash(&self, pen: &mut Pen, look: &HairLook, seed: i32, mask: &Mask) {
+        let random = |k: i32| hash(seed, k, look.seed + 93);
+        let brightest = (0..self.gloss.len()).max_by(|a, b| self.gloss[*a].total_cmp(&self.gloss[*b]));
+        let Some(place) = brightest.filter(|i| self.gloss[*i] > 0.5) else { return };
+        if random(1) < 0.55 {
+            return;
+        }
+        let at = place as f32 / (self.gloss.len() - 1).max(1) as f32 + (random(2) - 0.5) * 0.10;
+        let long = lerp(0.03, 0.08, random(3));
+        let side = (random(4) - 0.5) * 1.2;
+        let line: Vec<V2> = self.line((at - long).max(0.0), (at + long).min(1.0), |_| side).iter().map(|p| pen.put(*p)).collect();
+        let dash = pen.canvas.mask(&stroke(&line, Nib::tapered(lerp(2.2, 4.2, random(5)) * pen.unit()))).inside(mask);
+        pen.canvas.fill(&dash, look.tone.shine, 0.85);
     }
 }
 
