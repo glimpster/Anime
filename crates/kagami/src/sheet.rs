@@ -106,18 +106,10 @@ pub fn model(name: &str, output: &Path, zoom: Option<[f32; 3]>) -> Result<()> {
 /// Renders one picture of a shot.
 pub fn still(name: &str, time: f32, output: &Path) -> Result<()> {
     let (width, height) = (1920, 1080);
-    let picture = match name {
-        "mira" => shot::mira_evening(time, width, height),
-        "kagami" => shot::kagami_night(time, width, height),
-        "varnhagen" => shot::varnhagen_fire(time, width, height),
-        "kagami-eyes" => shot::kagami_eyes(time, width, height),
-        "mira-eye" => shot::mira_eye(time, width, height),
-        "varnhagen-eyes" => shot::varnhagen_eyes(time, width, height),
-        "night" => shot::night_wide(time, width, height),
-        "bridge" => shot::mira_bridge(time, width, height),
-        "smile" => shot::kagami_smile(time, width, height),
-        _ => return Err(Error::other(format!("there is no shot called '{name}'"))),
+    let Some((_, shot)) = shot::SHOTS.iter().find(|(known, _)| *known == name) else {
+        return Err(Error::other(format!("there is no shot called '{name}'")));
     };
+    let picture = shot(time, width, height);
     write_png(output, &picture, width, height)
 }
 

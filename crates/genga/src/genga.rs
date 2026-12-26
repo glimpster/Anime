@@ -7,5 +7,6 @@ pub mod post;
 pub mod raster;
 pub mod sky;
 pub mod solid;
+pub mod sound;
 pub mod text;
 pub mod world;

@@ -1,6 +1,8 @@
 mod backdrop;
 mod cast;
 mod city;
+mod film;
+mod score;
 mod sheet;
 mod shot;
 mod weather;
@@ -9,7 +11,8 @@ use std::io::{Error, Result};
 use std::path::Path;
 
 const USAGE: &str = "usage: kagami model <name> <file.png> [scale x y]
-       kagami still <shot> <seconds> <file.png>";
+       kagami still <shot> <seconds> <file.png>
+       kagami film <file.mp4> [picture height]";
 
 fn number(word: &str) -> Result<f32> {
     word.parse().map_err(|_| Error::other(format!("'{word}' is not a number")))
@@ -22,6 +25,11 @@ fn main() -> Result<()> {
         ["model", name, output] => sheet::model(name, Path::new(output), None),
         ["model", name, output, scale, x, y] => sheet::model(name, Path::new(output), Some([number(scale)?, number(x)?, number(y)?])),
         ["still", name, time, output] => sheet::still(name, number(time)?, Path::new(output)),
+        ["film", output] => film::render(Path::new(output), 1920, 1080),
+        ["film", output, height] => {
+            let height = number(height)? as usize;
+            film::render(Path::new(output), height * 16 / 9, height)
+        }
         _ => Err(Error::other(USAGE)),
     }
 }

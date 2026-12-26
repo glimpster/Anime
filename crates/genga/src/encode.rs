@@ -22,14 +22,19 @@ pub struct Movie {
 }
 
 impl Movie {
-    pub fn create(path: &Path, width: usize, height: usize, rate: u32) -> Result<Movie> {
+    /// `sound` is a finished sound file that becomes the sound track.
+    pub fn create(path: &Path, width: usize, height: usize, rate: u32, sound: Option<&Path>) -> Result<Movie> {
         if let Some(folder) = path.parent() {
             std::fs::create_dir_all(folder)?;
         }
         let size = format!("{width}x{height}");
         let rate = rate.to_string();
-        let mut process = Command::new("ffmpeg")
-            .args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", &size, "-r", &rate, "-i", "-"])
+        let mut command = Command::new("ffmpeg");
+        command.args(["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", &size, "-r", &rate, "-i", "-"]);
+        if let Some(sound) = sound {
+            command.arg("-i").arg(sound).args(["-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "256k"]);
+        }
+        let mut process = command
             .args(["-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "slow", "-crf", "16"])
             .args(["-tune", "animation", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709"])
             .args(["-color_trc", "bt709", "-movflags", "+faststart"])

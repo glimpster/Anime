@@ -11,6 +11,23 @@ use genga::post::{Grade, finish};
 
 pub const RATE: f32 = 24.0;
 
+/// A shot gets a time in seconds and a picture size.
+pub type Shot = fn(f32, usize, usize) -> Vec<u8>;
+
+pub const SHOTS: &[(&str, Shot)] = &[
+    ("night", night_wide),
+    ("kagami-eyes", kagami_eyes),
+    ("kagami", kagami_night),
+    ("varnhagen", varnhagen_fire),
+    ("varnhagen-eyes", varnhagen_eyes),
+    ("bridge", mira_bridge),
+    ("mira", mira_evening),
+    ("mira-eye", mira_eye),
+    ("smile", kagami_smile),
+    ("title", crate::film::title),
+    ("film", crate::film::picture),
+];
+
 /// Characters are drawn anew on every second picture, as in most hand-drawn films.
 fn drawing(time: f32) -> i32 {
     (time * RATE / 2.0).floor() as i32
