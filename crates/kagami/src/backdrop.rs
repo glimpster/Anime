@@ -2,7 +2,7 @@
 
 use genga::canvas::{Canvas, Paint};
 use std::hash::{Hash, Hasher};
-use crate::city::{CityLight, Site, skyline};
+use crate::city::{CityLight, Site, footbridge, skyline};
 use genga::math::{V3, fractal2, hash, lerp, rgb, smoothstep, v2, v3};
 use genga::raster::Path;
 use genga::sky::{Outlook, Sky, tower};
@@ -40,18 +40,110 @@ pub fn evening_sky() -> Sky {
     }
 }
 
+/// The evening sky with the city on the far bank. The river still has to be painted below `water_line`.
 pub fn evening(width: usize, height: usize) -> Canvas {
-    let name = format!("evening-{width}x{height}-{:016x}", fingerprint(&(evening_sky(), 3)));
+    let name = format!("evening-{width}x{height}-{:016x}", fingerprint(&(evening_sky(), 5)));
     cached(&name, || {
         let mut canvas = evening_sky().paint(EVENING_VIEW, 0.026, width * 2, height * 2).halved();
-        crate::shot::evening_plate(&mut canvas, 0.0);
+        evening_city(&mut canvas, water_line(EVENING_VIEW, height), 0.26, 0.86);
+        canvas
+    })
+}
+
+pub fn water_line(view: Outlook, height: usize) -> f32 {
+    height as f32 * (view.horizon + 0.0055)
+}
+
+fn evening_city(canvas: &mut Canvas, line: f32, middle: f32, pixels_per_metre: f32) {
+    let scale = canvas.width as f32 / 1920.0;
+    let site = Site { origin: v2(canvas.width as f32 * middle, line), pixels_per_metre: pixels_per_metre * scale };
+    let light = CityLight {
+        high: rgb(0x5a4a86),
+        low: rgb(0xe08a80),
+        edge: rgb(0xffb070),
+        sun_side: -1.0,
+        window: rgb(0xffe0a0) * 1.3,
+        lit: 0.16,
+    };
+    skyline(canvas, &site, &light);
+    footbridge(canvas, &site, rgb(0x4a3a66));
+}
+
+/// A tall picture, higher than the screen, so the camera can sink from the sky down to the bridge.
+pub const GRAND_VIEW: Outlook = Outlook { horizon: 0.80, focal: 0.60 };
+pub const GRAND_HEIGHT: f32 = 1.55;
+
+fn grand_sky() -> Sky {
+    let mut puffs = Vec::new();
+    puffs.extend(tower(v3(15.0, 1.7, 25.0), 7.0, 15.0, 5));
+    puffs.extend(tower(v3(-21.0, 1.7, 33.0), 7.5, 10.0, 9));
+    puffs.extend(tower(v3(-3.0, 1.6, 46.0), 7.0, 6.0, 14));
+    puffs.extend(tower(v3(34.0, 1.6, 40.0), 8.0, 12.0, 27));
+    puffs.extend(tower(v3(-42.0, 1.6, 44.0), 8.0, 9.0, 33));
+    puffs.extend(tower(v3(12.0, 1.6, 56.0), 9.0, 7.5, 41));
+    Sky { sun: v3(-0.24, 0.085, 0.95).normalized(), puffs, ..evening_sky() }
+}
+
+pub fn grand_evening(width: usize, screen_height: usize) -> Canvas {
+    let height = (screen_height as f32 * GRAND_HEIGHT) as usize;
+    let name = format!("grand-{width}x{height}-{:016x}", fingerprint(&(grand_sky(), 3)));
+    cached(&name, || {
+        let mut canvas = grand_sky().paint(GRAND_VIEW, 0.020, width * 2, height * 2).halved();
+        evening_city(&mut canvas, water_line(GRAND_VIEW, height), 0.40, 0.72);
+        canvas
+    })
+}
+
+pub const NIGHT_VIEW: Outlook = Outlook { horizon: 0.84, focal: 0.95 };
+
+/// Storm clouds over the city at night, silver from the moon above and copper from the streets below.
+fn storm_sky() -> Sky {
+    let mut puffs = Vec::new();
+    puffs.extend(tower(v3(-12.0, 3.2, 24.0), 9.0, 7.0, 2));
+    puffs.extend(tower(v3(11.0, 3.2, 28.0), 9.0, 8.0, 6));
+    puffs.extend(tower(v3(0.0, 3.0, 42.0), 12.0, 6.0, 11));
+    puffs.extend(tower(v3(26.0, 3.2, 40.0), 11.0, 9.0, 17));
+    puffs.extend(tower(v3(-30.0, 3.2, 42.0), 11.0, 8.0, 23));
+    puffs.extend(tower(v3(3.0, 7.5, 18.0), 7.0, 3.0, 29));
+    puffs.extend(tower(v3(-16.0, 9.5, 26.0), 9.0, 3.0, 31));
+    Sky {
+        sun: v3(0.42, 1.05, 0.62).normalized(),
+        sunlight: rgb(0x9fb8e8) * 0.75,
+        gradient: vec![(0.0, rgb(0x3a3350)), (0.12, rgb(0x232a4a)), (0.4, rgb(0x10183a)), (1.0, rgb(0x070c22))],
+        halo: rgb(0x9ab4e8) * 0.25,
+        puffs,
+        base: 2.6,
+        ambient_high: rgb(0x2a3a6a) * 0.6,
+        ambient_low: rgb(0x9a5a4a) * 0.42,
+        veil: 0.3,
+        veil_color: rgb(0x3a4668),
+        haze: 70.0,
+        seed: 9,
+    }
+}
+
+pub fn storm(width: usize, height: usize) -> Canvas {
+    let name = format!("storm-{width}x{height}-{:016x}", fingerprint(&(storm_sky(), 3)));
+    cached(&name, || {
+        let mut canvas = storm_sky().paint(NIGHT_VIEW, 0.012, width * 2, height * 2).halved();
+        let scale = width as f32 / 1920.0;
+        let site = Site { origin: v2(width as f32 * 0.52, water_line(NIGHT_VIEW, height)), pixels_per_metre: 1.75 * scale };
+        let light = CityLight {
+            high: rgb(0x0f1530),
+            low: rgb(0x33304a),
+            edge: rgb(0x2c3a66),
+            sun_side: 1.0,
+            window: rgb(0xffca82) * 2.4,
+            lit: 0.26,
+        };
+        skyline(&mut canvas, &site, &light);
         canvas
     })
 }
 
 /// The bank towers at night, seen from the thirty-eighth floor.
 pub fn night_city(width: usize, height: usize) -> Canvas {
-    cached(&format!("night-{width}x{height}-3"), || {
+    cached(&format!("night-{width}x{height}-4"), || {
         let scale = height as f32 / 1080.0;
         let mut canvas = Canvas::new(width, height);
         canvas.adjust(|x, y, _| {
@@ -134,9 +226,4 @@ fn cached(name: &str, paint: impl FnOnce() -> Canvas) -> Canvas {
         }
         Err(error) => panic!("cannot read the background {}: {error}", path.display()),
     }
-}
-
-/// A plain wall colour for model sheets.
-pub fn wall() -> V3 {
-    rgb(0x9fb0c4)
 }

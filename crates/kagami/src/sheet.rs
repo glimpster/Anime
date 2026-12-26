@@ -113,6 +113,9 @@ pub fn still(name: &str, time: f32, output: &Path) -> Result<()> {
         "kagami-eyes" => shot::kagami_eyes(time, width, height),
         "mira-eye" => shot::mira_eye(time, width, height),
         "varnhagen-eyes" => shot::varnhagen_eyes(time, width, height),
+        "night" => shot::night_wide(time, width, height),
+        "bridge" => shot::mira_bridge(time, width, height),
+        "smile" => shot::kagami_smile(time, width, height),
         _ => return Err(Error::other(format!("there is no shot called '{name}'"))),
     };
     write_png(output, &picture, width, height)

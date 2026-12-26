@@ -62,11 +62,11 @@ fn evening() -> Colors {
         blouse_shade: rgb(0x3b3450),
         rim: rgb(0xffe6a8),
         hair: HairTone {
-            root: rgb(0x8f6c4c),
-            tip: rgb(0xd0a06a),
-            shade: rgb(0x6d4c4c),
-            strand: rgb(0x7a5644),
-            shine: rgb(0xf7d39c),
+            root: rgb(0x9c6d56),
+            tip: rgb(0xdca57a),
+            shade: rgb(0x704a54),
+            strand: rgb(0x7f5349),
+            shine: rgb(0xffd9ac),
             line: rgb(0x57353c),
         },
         eye: EyeTone {
@@ -182,8 +182,8 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     eye::draw(pen, &NEAR_EYE, &colors.eye, pose.open, pose.gaze, pose.scene);
 
     let brow_color = rgb(0x8d5c44);
-    brow(pen, "32,-41 46,-51 66,-58 90,-62 114,-57 140,-42", 7.5, brow_color, 31);
-    brow(pen, "-46,-39 -62,-51 -82,-59 -102,-54 -120,-41", 6.8, brow_color, 32);
+    brow(pen, "32,-38 46,-49 66,-57 90,-62 114,-57 140,-42", 7.5, brow_color, 31);
+    brow(pen, "-46,-36 -62,-49 -82,-59 -102,-54 -120,-41", 6.8, brow_color, 32);
 
     pen.ink(FACE_LINE, Nib::new(2.3, 0.12, 0.10), colors.skin_line);
     let covered = skin.shifted(v2(5.0, 1.0) * unit);
@@ -194,7 +194,7 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
 
 fn draw_ear(pen: &mut Pen, colors: &Colors) {
     let ear = pen.fill("176,40 190,-14! 208,-36 228,-40 240,-20 238,12 228,42 216,68 200,84 180,96", colors.skin_shade);
-    pen.fill_inside("204,-14 220,-26 232,-14 228,14 214,40 206,60 198,40", colors.skin_deep, &ear);
+    pen.fill_inside("204,-14 220,-26 232,-14 228,14 214,40 206,60 198,40", colors.skin_shade.lerp(colors.skin_deep, 0.45), &ear);
     pen.ink("200,-26 214,-40 230,-38 240,-18 238,12 228,42 216,68 200,80", Nib::new(2.4, 0.1, 0.3), colors.skin_line);
     pen.ink("208,-20 222,-28 232,-14 226,16", Nib::tapered(1.8), colors.skin_line);
 }
@@ -318,7 +318,7 @@ fn draw_ponytail(pen: &mut Pen, colors: &Colors, wind: &Wind) {
 
 fn draw_front_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
     // Hair pulled back over the skull to the band.
-    const CAP: &str = "-60,-262 -44,-312 20,-348 108,-358 200,-336 268,-280 302,-204 298,-134 272,-64 250,0 232,30 226,-10 206,-44 186,-70 174,-120 156,-190 110,-250 20,-262";
+    const CAP: &str = "-60,-262 -44,-312 20,-348 108,-358 200,-336 268,-280 302,-204 298,-134 272,-64 250,0 232,30 226,-10 202,-44 178,-70 160,-120 142,-190 110,-250 20,-262";
     pen.fill(CAP, colors.hair.root);
     let back = [
         (11.0, "216,66 236,24 258,-44 290,-146"),
@@ -337,11 +337,13 @@ fn draw_front_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
     pen.fill("284,-186! 300,-190 310,-160 304,-128 290,-122! 282,-150", rgb(0x3b2a3c));
     pen.ink("284,-186! 300,-190 310,-160 304,-128 290,-122!", Nib::even(2.0), colors.hair.line);
 
-    let fringe: [Guide; 12] = [
+    let fringe: [Guide; 14] = [
+        (15.0, "118,-324 168,-256 180,-172 168,-92 150,-16 146,56", 3, 1.3),
+        (13.0, "117,-326 154,-262 162,-184 146,-104 122,-40 104,2", 3, 1.4),
         (12.0, "116,-318 166,-262 188,-180 184,-84 176,10 188,104 226,180", 1, 1.4),
         (7.0, "120,-320 176,-270 200,-190 200,-90 206,0 230,90 280,160", 1, 1.0),
-        (22.0, "98,-338 20,-330 -74,-280 -136,-196 -164,-100 -178,-10 -176,70", 3, 1.2),
-        (27.0, "100,-338 40,-318 -42,-270 -112,-194 -150,-118 -166,-58", 3, 1.4),
+        (22.0, "98,-338 20,-330 -74,-280 -138,-196 -176,-100 -200,-10 -208,56", 3, 1.2),
+        (27.0, "100,-338 40,-318 -42,-270 -114,-198 -156,-130 -182,-78", 3, 1.4),
         (30.0, "102,-336 50,-304 -18,-248 -84,-170 -130,-90 -160,-36", 3, 1.5),
         (8.0, "104,-336 60,-292 0,-230 -60,-150 -96,-70 -108,-10", 2, 1.5),
         (30.0, "106,-334 76,-288 20,-226 -40,-156 -92,-92 -130,-56", 3, 1.6),

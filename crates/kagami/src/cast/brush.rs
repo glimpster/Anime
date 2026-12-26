@@ -96,16 +96,16 @@ pub fn brow(pen: &mut Pen, course: &str, width: f32, color: V3, seed: i32) {
     let (start, inner) = (pen.put(at(0.0)), pen.put(at(0.30)));
     let along = inner - start;
     let reach = along.dot(along).max(1e-3);
-    pen.canvas.fill_with(&body, |x, y| (color, lerp(0.35, 1.0, ((v2(x, y) - start).dot(along) / reach).clamp(0.0, 1.0))));
+    pen.canvas.fill_with(&body, |x, y| (color, lerp(0.55, 1.0, ((v2(x, y) - start).dot(along) / reach).clamp(0.0, 1.0))));
 
     let up = if at(1.0).x > at(0.0).x { 1.0 } else { -1.0 };
     for i in 0..34 {
         let random = |k: i32| hash(i, k, seed);
         let t = (i as f32 + random(1)) / 34.0 * 0.86;
         let forward = (at((t + 0.05).min(1.0)) - at(t)).normalized();
-        let lift = lerp(1.1, 0.12, smoothstep(0.0, 0.45, t));
+        let lift = lerp(0.62, 0.10, smoothstep(0.0, 0.45, t));
         let base = at(t) + side(t) * (half(t) * lerp(-0.9, 0.9, random(2)));
-        let size = width * lerp(0.8, 1.5, random(3)) * (1.0 - 0.4 * t);
+        let size = width * lerp(0.6, 1.1, random(3)) * (1.0 - 0.4 * t);
         let tip = base + (forward + v2(forward.y, -forward.x) * (lift * up)).normalized() * size;
         pen.ink_points(&[base, base.lerp(tip, 0.55) + forward * (size * 0.08), tip], Nib::new(width * 0.16, 0.6, 0.8), color);
     }

@@ -1,7 +1,7 @@
 //! The Frankfurt skyline, drawn in metres and placed on the horizon of a picture.
 
 use genga::canvas::{Canvas, Paint};
-use genga::math::{V2, V3, hash, lerp, v2};
+use genga::math::{V2, V3, hash, lerp, rgb, v2};
 use genga::raster::{Nib, Path, smooth_curve};
 
 #[derive(Clone, Copy, Debug)]
@@ -87,7 +87,9 @@ fn building(canvas: &mut Canvas, site: &Site, points: &[(f32, f32)], light: &Cit
             let (x, y) = (left + 1.2 + column as f32 * step_x, row as f32 * step_y);
             let (a, b) = (site.at(x, y + 2.0), site.at(x + 3.0, y));
             let window = canvas.mask(&Path::rectangle(a.x, a.y, b.x - a.x, b.y - a.y)).inside(&mask);
-            canvas.fill(&window, light.window, lerp(0.35, 1.0, hash(column, row, seed)) * (1.0 - 0.6 * distance));
+            // Most rooms have warm lamps, some have cold tubes or a screen.
+            let color = if hash(column + 9, row, seed) > 0.80 { V3::splat(light.window.luminance()) * rgb(0xc8dcff) } else { light.window };
+            canvas.fill(&window, color, lerp(0.25, 1.0, hash(column, row, seed)) * (1.0 - 0.6 * distance));
         }
     }
 }

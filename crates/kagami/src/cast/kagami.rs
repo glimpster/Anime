@@ -152,16 +152,16 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     soft(pen, "-40,-34 -60,-30 -96,-26 -112,-12 -96,-20 -60,-20 -42,2 -28,10", 3.5, colors.skin_edge, 0.8, &skin);
 
     let half = colors.skin.lerp(colors.skin_edge, 0.42);
-    soft(pen, "-60,-230 -20,-200 14,-150 10,-80 -4,-60 -30,-90 -80,-110 -118,-120 -110,-180", 9.0, half, 0.55, &skin);
-    soft(pen, "40,60 70,66 80,84 50,122 20,164 6,176 14,140 26,100", 8.0, half, 0.7, &skin);
-    soft(pen, "-104,222 -60,232 -20,234 24,226 6,300 -60,300", 7.0, half, 0.6, &skin);
+    let lit = skin.clone().outside(&shadow);
+    soft(pen, "-60,-230 -20,-200 14,-150 10,-80 -4,-60 -30,-90 -80,-110 -118,-120 -110,-180", 9.0, half, 0.55, &lit);
+    soft(pen, "40,60 70,66 80,84 50,122 20,164 6,176 14,140 26,100", 8.0, half, 0.7, &lit);
+    soft(pen, "-104,222 -60,232 -20,234 24,226 6,300 -60,300", 7.0, half, 0.6, &lit);
     draw_nose(pen, colors, &skin);
     draw_mouth(pen, colors, pose, &skin);
 
-    let hatching = Hatching { color: colors.skin_line, width: 1.35, spacing: 5.2, angle: 2.28, length: 34.0, opacity: 0.75, seed: 4 };
+    let hatching = Hatching { color: colors.skin_line, width: 1.15, spacing: 4.6, angle: 2.28, length: 58.0, opacity: 0.7, seed: 4 };
     hatch(pen, "30,46 68,48 98,64 92,94 72,126 52,156 40,182 62,190 96,140 118,90 116,56 80,40", hatching, &shadow);
     hatch(pen, "20,-120 14,-66 26,-34 50,-38 44,-70 44,-130", Hatching { seed: 7, ..hatching }, &shadow);
-    hatch(pen, "26,214 20,246 4,276 0,300 40,290 60,250 50,220", Hatching { seed: 9, ..hatching }, &shadow);
 
     // The eyes lie deep: a second, darker shadow under the brow.
     soft(pen, "20,-46 60,-50 120,-44 146,-18 138,2 110,-14 80,-22 50,-18 24,8 12,0", 3.0, colors.skin_deep, 0.9, &skin);

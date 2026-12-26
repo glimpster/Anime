@@ -1,3 +1,4 @@
+pub mod bridge;
 pub mod brush;
 pub mod eye;
 pub mod front;
