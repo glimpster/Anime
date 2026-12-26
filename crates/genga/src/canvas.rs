@@ -190,6 +190,14 @@ impl Canvas {
         self.modulate_at(mask, |_, _, pixel, amount| pixel.map(|value| value * (1.0 - amount)));
     }
 
+    /// Erases everything outside `mask`.
+    pub fn keep(&mut self, mask: &Mask) {
+        self.adjust(|x, y, p| {
+            let amount = mask.at(x as i32, y as i32);
+            p.map(|value| value * amount)
+        });
+    }
+
     /// Multiplies this cel with a colour that changes across the picture.
     pub fn tint(&mut self, paint: impl Into<Paint>) {
         let paint = paint.into();

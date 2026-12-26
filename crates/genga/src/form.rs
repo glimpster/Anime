@@ -18,6 +18,11 @@ pub trait Form: Sync {
     /// at the viewer's right and PI at the back. The height runs from 0 at the top to 1 at the bottom.
     /// `x` grows to the right, `y` down and `z` toward the viewer.
     fn surface(&self, around: f32, height: f32) -> V3;
+
+    /// Whether the form has cloth or skin at this place. An open collar has a gap in front.
+    fn has(&self, _around: f32, _height: f32) -> bool {
+        true
+    }
 }
 
 /// How a form is held. All angles are in radians.
@@ -134,13 +139,13 @@ impl Relief {
             for column in 0..COLUMNS {
                 let first = row * (COLUMNS + 1) + column;
                 let (a, b, c, d) = (&corners[first], &corners[first + 1], &corners[first + COLUMNS + 2], &corners[first + COLUMNS + 1]);
-                self.triangle(a, b, c);
-                self.triangle(a, c, d);
+                self.triangle(form, a, b, c);
+                self.triangle(form, a, c, d);
             }
         }
     }
 
-    fn triangle(&mut self, a: &Corner, b: &Corner, c: &Corner) {
+    fn triangle(&mut self, form: &dyn Form, a: &Corner, b: &Corner, c: &Corner) {
         let area = (b.at.x - a.at.x) * (c.at.y - a.at.y) - (b.at.y - a.at.y) * (c.at.x - a.at.x);
         if area.abs() < 1e-6 {
             return;
@@ -158,15 +163,12 @@ impl Relief {
                     continue;
                 }
                 let depth = a.spot.depth * wa + b.spot.depth * wb + c.spot.depth * wc;
+                let around = a.spot.around * wa + b.spot.around * wb + c.spot.around * wc;
+                let height = a.spot.height * wa + b.spot.height * wb + c.spot.height * wc;
                 let spot = &mut self.spots[y * self.width + x];
-                if depth > spot.depth {
-                    *spot = Spot {
-                        depth,
-                        normal: (a.spot.normal * wa + b.spot.normal * wb + c.spot.normal * wc).normalized(),
-                        around: a.spot.around * wa + b.spot.around * wb + c.spot.around * wc,
-                        height: a.spot.height * wa + b.spot.height * wb + c.spot.height * wc,
-                        part: a.spot.part,
-                    };
+                if depth > spot.depth && form.has(around, height) {
+                    let normal = (a.spot.normal * wa + b.spot.normal * wb + c.spot.normal * wc).normalized();
+                    *spot = Spot { depth, normal, around, height, part: a.spot.part };
                 }
             }
         }

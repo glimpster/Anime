@@ -3,7 +3,7 @@
 
 use crate::form::{Form, Stance};
 use crate::math::{V2, V3, lerp, saturate, smoothstep, v2, v3};
-use crate::raster::curve;
+use crate::raster::{Path, curve};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 /// The measures of a part. Every course runs from top to bottom as "value,height" pairs.
@@ -16,6 +16,8 @@ pub struct Plan {
     pub back: &'static str,
     /// Depth at which each level is widest.
     pub middle: &'static str,
+    /// Lowers the front and raises the back, like the collar of a shirt. 0 is level.
+    pub slant: f32,
     pub nose: Option<Nose>,
     /// Soft hills and hollows. Those beside the middle line exist on both sides.
     pub hills: &'static [Hill],
@@ -86,6 +88,7 @@ pub struct Sculpt {
     front: Course,
     back: Course,
     middle: Course,
+    slant: f32,
     nose: Option<Nose>,
     hills: &'static [Hill],
 }
@@ -102,6 +105,7 @@ impl Sculpt {
             front: course(plan.front),
             back: course(plan.back),
             middle: course(plan.middle),
+            slant: plan.slant,
             nose: plan.nose,
             hills: plan.hills,
         }
@@ -197,12 +201,34 @@ impl Sculpt {
 /// The volume of a hairstyle over the skull, without its single locks.
 pub struct Shell<'a> {
     pub head: &'a Sculpt,
-    pub gap: f32,
+    /// Distance from the skull at the crown and below the temples.
+    pub gaps: [f32; 2],
 }
 
 impl Form for Shell<'_> {
     fn surface(&self, around: f32, height: f32) -> V3 {
-        self.head.around(around, self.head.level(height), self.gap).0
+        let [crown, side] = self.gaps;
+        let y = self.head.level(height);
+        self.head.around(around, y, lerp(crown, side, smoothstep(-190.0, -90.0, y))).0
+    }
+}
+
+/// A garment with an opening, drawn on its front chart.
+pub struct Open<'a> {
+    pub form: &'a Sculpt,
+    pub gap: Path,
+}
+
+impl Form for Open<'_> {
+    fn surface(&self, around: f32, height: f32) -> V3 {
+        self.form.surface(around, height)
+    }
+
+    fn has(&self, around: f32, height: f32) -> bool {
+        let p = self.form.smooth_surface(around, height);
+        // The chart goes on around the back.
+        let beyond = if around.cos() < 0.0 { 2.0 * (self.form.width.at(height) - p.x.abs()) } else { 0.0 };
+        !self.gap.contains(v2(p.x + beyond * p.x.signum(), p.y))
     }
 }
 
@@ -213,6 +239,7 @@ const BACK: f32 = 2.05;
 impl Form for Sculpt {
     fn surface(&self, around: f32, height: f32) -> V3 {
         let p = self.smooth_surface(around, height);
+        let p = p + v3(0.0, (p.z + 60.0) * self.slant, 0.0);
         let forward = around.cos();
         if forward < -0.35 {
             return p;

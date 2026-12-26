@@ -27,11 +27,15 @@ pub struct Tuft {
     pub mirrored: bool,
     /// How unequal the locks are, 0..1.
     pub loose: f32,
+    /// How far the locks swing to the sides on their way down, in drawing units.
+    pub wave: f32,
+    /// How long the locks keep their width, see [`Lock::full`].
+    pub full: f32,
 }
 
 impl Tuft {
     pub const fn new(from: &'static str, to: &'static str, count: usize, half_width: f32) -> Tuft {
-        Tuft { from, to, count, half_width, split: 3, spread: 1.35, root: 0.45, layer: 0.0, mirrored: false, loose: 0.5 }
+        Tuft { from, to, count, half_width, split: 3, spread: 1.35, root: 0.45, layer: 0.0, mirrored: false, loose: 0.5, wave: 0.0, full: 1.45 }
     }
     pub const fn both(self) -> Tuft {
         Tuft { mirrored: true, ..self }
@@ -44,6 +48,12 @@ impl Tuft {
     }
     pub const fn rooted(self, root: f32) -> Tuft {
         Tuft { root, ..self }
+    }
+    pub const fn wavy(self, wave: f32) -> Tuft {
+        Tuft { wave, ..self }
+    }
+    pub const fn full(self, full: f32) -> Tuft {
+        Tuft { full, ..self }
     }
     pub const fn loose(self, loose: f32) -> Tuft {
         Tuft { loose, ..self }
@@ -115,10 +125,12 @@ pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward
                     let row = (place as usize).min(STEPS - 1);
                     let on = |line: &[V3]| line[row].lerp(line[row + 1], place - row as f32);
                     let p = on(&from).lerp(on(&to), share);
-                    // Roots spread a little, so the crown does not look like a single point.
-                    let p = p + v3(0.0, random(8).abs() * 26.0 * smoothstep(0.12, 0.0, t), 0.0);
                     let angle = (p.x + bow * t * t) * side;
                     let (point, out) = head.around(angle.to_radians(), p.y, p.z + random(4) * 14.0 * smoothstep(0.0, 0.5, t));
+                    // Neighbouring locks swing almost together, so a wave runs through the whole tuft.
+                    let phase = t * 8.5 + share * 1.6 * side + random(9) * 1.2;
+                    let across = v3(out.z, 0.0, -out.x) * (phase.sin() * tuft.wave * smoothstep(0.25, 0.8, t));
+                    let point = point + across + out * ((phase * 0.8 + 1.0).cos() * tuft.wave * 0.35 * smoothstep(0.3, 0.9, t));
                     spine.push(stance.apply(point));
                     outward.push(stance.rotate(out));
                     // The ring of light belongs to the round of the skull. Hair that hangs down shines much less.
@@ -138,6 +150,7 @@ pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward
                 let flat_spine: Vec<V2> = spine.iter().map(|p| flat(*p)).collect();
                 let mut lock = Lock::along(tuft.half_width * wide * (1.0 + random(6) * 0.5), tuft.root, 0.42, flat_spine);
                 lock.gloss = gloss;
+                lock.full = tuft.full;
                 let lock = lock.lifted(saturate(tuft.half_width / 20.0)).blown(wind, seed);
                 strands.push(Strand {
                     lock,
@@ -172,7 +185,9 @@ impl Groomed {
     pub fn draw(&self, pen: &mut Pen, look: &HairLook, behind: bool) {
         for strand in self.strands.iter().filter(|strand| (strand.facing < 0.0) == behind || behind) {
             let light = if behind { 0.15 } else { smoothstep(-0.35, 0.35, strand.light) };
-            let look = HairLook { tone: dimmed(&look.tone, light), seed: look.seed + strand.seed, ..*look };
+            // Shadow belongs to the whole mass of hair. Equal shadows on every lock would look like stripes.
+            let shade = lerp(1.1, 0.35, light) * look.shade;
+            let look = HairLook { tone: dimmed(&look.tone, light), shade, seed: look.seed + strand.seed, ..*look };
             let mut locks = vec![strand.lock.clone()];
             locks.extend(strand.lock.split(strand.split, strand.spread, strand.seed));
             draw_locks(pen, &locks, &look);

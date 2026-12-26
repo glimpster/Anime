@@ -14,6 +14,10 @@ pub struct Lock {
     root: f32,
     /// Where the lock is widest, 0..1.
     belly: f32,
+    /// How long the lock keeps its width. 1.45 is a slender leaf, higher values end more bluntly.
+    pub full: f32,
+    /// The share of a longer lock that this one covers. It continues the colours of that lock.
+    span: [f32; 2],
     /// Shadow that this lock throws on what lies below, 0..1.
     pub lift: f32,
     /// How strongly the lock shines along its length, 0..1. If empty, the place in the drawing decides.
@@ -70,11 +74,11 @@ impl Wind {
 
 impl Lock {
     pub fn new(half_width: f32, root: f32, belly: f32, spine: &str) -> Lock {
-        Lock { spine: curve(spine), half_width, root, belly, lift: 1.0, gloss: Vec::new() }
+        Lock { spine: curve(spine), half_width, root, belly, full: 1.45, span: [0.0, 1.0], lift: 1.0, gloss: Vec::new() }
     }
 
     pub fn along(half_width: f32, root: f32, belly: f32, spine: Vec<V2>) -> Lock {
-        Lock { spine, half_width, root, belly, lift: 1.0, gloss: Vec::new() }
+        Lock { spine, half_width, root, belly, full: 1.45, span: [0.0, 1.0], lift: 1.0, gloss: Vec::new() }
     }
 
     pub fn lifted(mut self, lift: f32) -> Lock {
@@ -103,26 +107,31 @@ impl Lock {
         self.spine.windows(2).map(|w| (w[1] - w[0]).length()).sum()
     }
 
-    /// Breaks the lock into thinner ones that share the root and spread at the tips.
+    /// Breaks the lower part of the lock into thinner ones that grow out of it and spread at the tips.
     pub fn split(&self, count: usize, spread: f32, seed: i32) -> Vec<Lock> {
         (0..count)
             .map(|i| {
                 let random = |k: i32| hash(i as i32, k, seed) - 0.5;
-                let side = if count > 1 { (i as f32 + 0.5 + random(1) * 0.7) / count as f32 * 2.0 - 1.0 } else { 0.0 };
-                let end = 1.0 - 0.32 * (random(2) + 0.5) * smoothstep(0.0, 1.0, side.abs() + 0.25);
-                let curl = random(3) * self.half_width * 1.1;
+                let side = if count > 1 { (i as f32 + 0.5 + random(1) * 0.7) / count as f32 * 2.0 - 1.0 } else { random(1) };
+                let start = lerp(0.05, 0.38, hash(i as i32, 6, seed));
+                let end = 1.0 - 0.34 * (random(2) + 0.5) * smoothstep(0.0, 1.0, side.abs() + 0.25);
+                let curl = random(3) * self.half_width * 1.3;
                 let steps = 26;
                 let spine = (0..=steps)
                     .map(|k| {
-                        let t = k as f32 / steps as f32;
-                        let along = t * end;
+                        let t = lerp(start, end, k as f32 / steps as f32);
                         let fan = lerp(1.0 - 0.5 / count as f32, spread, smoothstep(0.35, 1.0, t));
-                        let (place, normal) = self.frame(along);
+                        let (place, normal) = self.frame(t);
                         place + normal * (side * fan * self.half_width * lerp(self.root, 1.0, saturate(t / self.belly)) + curl * t * t)
                     })
                     .collect();
-                let width = self.half_width / count as f32 * (1.35 + 0.7 * random(4));
-                Lock { spine, half_width: width, root: self.root, belly: self.belly, lift: self.lift * 0.8, gloss: self.gloss.clone() }
+                let gloss = if self.gloss.is_empty() {
+                    Vec::new()
+                } else {
+                    (0..=steps).map(|k| self.gloss_at(lerp(start, end, k as f32 / steps as f32))).collect()
+                };
+                let width = self.half_width / count as f32 * (1.30 + 0.9 * random(4));
+                Lock { spine, half_width: width, root: 0.22, belly: 0.45, full: self.full.min(1.7), span: [start, end], lift: self.lift * 0.45, gloss }
             })
             .collect()
     }
@@ -145,7 +154,7 @@ impl Lock {
             lerp(self.root, 1.0, s * (2.0 - s))
         } else {
             let s = (t - self.belly) / (1.0 - self.belly);
-            (1.0 - s.powf(1.45)).max(0.0)
+            (1.0 - s.powf(self.full)).max(0.0)
         };
         self.half_width * shape
     }
@@ -157,9 +166,10 @@ impl Lock {
     }
 
     fn shine(&self, look: &HairLook, t: f32, side: f32) -> f32 {
-        if self.gloss.is_empty() {
-            return (look.shine)(self.at(t, side));
-        }
+        if self.gloss.is_empty() { (look.shine)(self.at(t, side)) } else { self.gloss_at(t) }
+    }
+
+    fn gloss_at(&self, t: f32) -> f32 {
         let place = saturate(t) * (self.gloss.len() - 1) as f32;
         let i = place as usize;
         lerp(self.gloss[i], self.gloss[(i + 1).min(self.gloss.len() - 1)], place - i as f32)
@@ -200,7 +210,7 @@ impl Lock {
             let shadow = mask.shifted(drop).softened(1.6 * unit);
             pen.canvas.multiply(&shadow, V3::splat(0.25).lerp(tone.shade / tone.root.max(V3::splat(1e-3)), 0.6), 0.62 * self.lift);
         }
-        let ends = Paint::Linear { from: pen.put(self.at(0.0, 0.0)), to: pen.put(self.at(1.0, 0.0)), start: tone.root, end: tone.tip };
+        let ends = Paint::Linear { from: pen.put(self.at(0.0, 0.0)), to: pen.put(self.at(1.0, 0.0)), start: tone.root.lerp(tone.tip, self.span[0]), end: tone.root.lerp(tone.tip, self.span[1]) };
         pen.canvas.fill(&mask, ends, 1.0);
 
         let random = |k: i32| hash(seed, k, look.seed);
@@ -252,7 +262,8 @@ impl Lock {
 
         for side in [-1.0, 1.0] {
             let weight = if side == away { 1.25 } else { 0.8 };
-            let from = lerp(0.04, 0.3, random(7 + side as i32));
+            // Where a lock grows out of another one, no line shows its beginning.
+            let from = if self.span[0] > 0.0 { lerp(0.35, 0.6, random(7 + side as i32)) } else { lerp(0.04, 0.3, random(7 + side as i32)) };
             let line: Vec<V2> = self.line(from, 1.0, |_| side).iter().map(|p| pen.put(*p)).collect();
             pen.canvas.ink(&line, Nib::new(look.line_width * unit * pen.weight * weight, 0.5, 0.12), tone.line, 1.0);
         }

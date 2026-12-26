@@ -29,6 +29,12 @@ impl Path {
         Path::polygon(points)
     }
 
+    /// Whether the point lies inside, by the even-odd rule.
+    pub fn contains(&self, p: V2) -> bool {
+        let crossings = self.contours.iter().flat_map(|line| line.iter().zip(line.iter().cycle().skip(1)));
+        crossings.filter(|(a, b)| (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x)).count() % 2 == 1
+    }
+
     pub fn map(mut self, f: impl Fn(V2) -> V2) -> Path {
         for point in self.contours.iter_mut().flatten() {
             *point = f(*point);

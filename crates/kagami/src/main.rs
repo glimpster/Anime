@@ -2,6 +2,7 @@ mod backdrop;
 mod cast;
 mod city;
 mod film;
+mod portrait;
 mod score;
 mod sheet;
 mod shot;
