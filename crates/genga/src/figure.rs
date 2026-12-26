@@ -402,7 +402,7 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
             }
         }
     }
-    let body = garment(&person.outfit, &neck, &chest, &relief).calmed(&relief.mask(|spot| (spot.part == CHEST || spot.part == NECK) as u8 as f32), 3.0 * unit);
+    let body = garment(pen, &person.outfit, &neck, &chest, &acting.chest, &relief).calmed(&relief.mask(|spot| (spot.part == CHEST || spot.part == NECK) as u8 as f32), 8.0 * unit);
     draw_base(pen, &person.outfit, &chest, &acting.chest, &relief, &body, &dark, toward);
     draw_panels(pen, person.outfit.panels.iter().filter(|panel| !panel.outer), light, &chest, &acting.chest, &relief, &dark);
     if let Some((form, collar)) = &collar {
@@ -428,7 +428,7 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     let fall = v2(-toward.x, -toward.y).normalized() * lerp(9.0, 17.0, 1.0 - toward.z.max(0.0));
     // Hair lies flat on the skin where it grows. It throws a shadow only further on.
     let near = hair.roots().shifted((fall + v2(0.0, 4.0)) * unit).softened(5.0 * unit).scaled(5.0);
-    let shadow = front.cast((fall + v2(0.0, 4.0)) * unit).outside(&near).calmed(&skin, 1.3 * unit);
+    let shadow = front.cast((fall + v2(0.0, 4.0)) * unit).outside(&near).calmed(&skin, 2.6 * unit);
     let darker = person.skin.shade / person.skin.lit.max(V3::splat(1e-3));
     pen.canvas.multiply(&shadow, darker, 0.9);
     // Wet eyes stay brighter than the skin around them, also in the shadow of the hair.
@@ -489,19 +489,21 @@ fn lay_cloth(pen: &mut Pen, cloth: &Cloth, area: &Mask, dark: &Mask) {
 }
 
 /// The parts of neck and chest that the innermost garment covers.
-fn garment(outfit: &Outfit, neck: &Sculpt, chest: &Sculpt, relief: &Relief) -> Mask {
+fn garment(pen: &mut Pen, outfit: &Outfit, neck: &Sculpt, chest: &Sculpt, stance: &Stance, relief: &Relief) -> Mask {
     if outfit.neckline.is_empty() {
         return relief.part(CHEST);
     }
     let gap = shape(outfit.neckline);
     let top = gap.contours.iter().flatten().map(|p| p.y).fold(f32::MAX, f32::min);
-    // The muscles of the shoulders belong to the neck, but they lie under the cloth.
-    let (chest, neck) = (Open { form: chest, gap: gap.clone() }, Open { form: neck, gap });
-    relief.mask(|spot| match spot.part {
-        CHEST => chest.has(spot.around, spot.height) as u8 as f32,
-        NECK => (neck.form.level(spot.height) > top && neck.has(spot.around, spot.height)) as u8 as f32,
+    // The muscles of the shoulders belong to the neck, but they lie under the cloth. One edge runs over both.
+    let throat = Open { form: neck, gap: gap.clone() };
+    let covered = relief.mask(|spot| match spot.part {
+        CHEST => 1.0,
+        NECK => (neck.level(spot.height) > top && throat.has(spot.around, spot.height)) as u8 as f32,
         _ => 0.0,
-    })
+    });
+    let chart = chest.chart(stance);
+    covered.outside(&pen.with_bend(&chart).mask_of(gap))
 }
 
 fn draw_base(pen: &mut Pen, outfit: &Outfit, chest: &Sculpt, stance: &Stance, relief: &Relief, body: &Mask, dark: &Mask, toward: V3) {

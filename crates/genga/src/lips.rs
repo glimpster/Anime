@@ -66,18 +66,28 @@ impl Course {
         lerp(self.mouth.y, corner, x.abs().powf(lerp(2.4, 1.7, self.joy)))
     }
 
-    /// The lower edge of the upper lip. The middle hangs a little, and beside it the lip swings up.
-    fn upper(&self, x: f32) -> f32 {
+    /// The bend of the line between the lips. The middle hangs a little, and beside it the line swings up.
+    fn bend(&self, x: f32) -> f32 {
         let calm = 1.0 - 0.7 * saturate(self.drop / 14.0);
-        let hanging = 1.9 * calm * (-(x / 0.17).powi(2)).exp();
-        let swing = 1.1 * calm * (1.0 - 0.6 * self.joy) * (-((x.abs() - 0.42) / 0.20).powi(2)).exp();
-        self.base(x) + hanging - swing + 1.4 * self.joy * (1.0 - x * x) - 4.5 * self.round * (1.0 - x * x)
+        let hanging = 1.9 * (-(x / 0.17).powi(2)).exp();
+        let swing = 1.1 * (1.0 - 0.6 * self.joy) * (-((x.abs() - 0.42) / 0.20).powi(2)).exp();
+        calm * (hanging - swing)
+    }
+
+    /// The lower edge of the upper lip.
+    fn upper(&self, x: f32) -> f32 {
+        self.base(x) + self.bend(x) + 1.4 * self.joy * (1.0 - x * x) - 4.5 * self.round * (1.0 - x * x)
+    }
+
+    /// How far the lower lip has left the upper one, 0..1.
+    fn parted(&self, x: f32) -> f32 {
+        let bowl = (1.0 - x.abs().powf(lerp(2.4, 2.9, self.round))).max(0.0).powf(0.62);
+        bowl * saturate(self.drop * 0.5)
     }
 
     /// The upper edge of the lower lip.
     fn lower(&self, x: f32) -> f32 {
-        let bowl = (1.0 - x.abs().powf(lerp(2.4, 2.9, self.round))).max(0.0).powf(0.62);
-        lerp(self.upper(x), self.base(x) + self.drop, bowl * saturate(self.drop * 0.5))
+        lerp(self.upper(x), self.base(x) + self.drop, self.parted(x))
     }
 
     fn top(&self, x: f32) -> f32 {
@@ -88,9 +98,9 @@ impl Course {
     }
 
     fn bottom(&self, x: f32) -> f32 {
-        let full = (1.0 - (x.abs() / 0.92).min(1.0).powf(2.5)).powf(0.66);
-        // The lip becomes thinner as the open jaw stretches it.
-        self.lower(x) + self.mouth.lips[1] * full * (1.0 - 0.12 * self.joy) * lerp(1.0, 0.68, saturate(self.drop / 24.0))
+        let full = (1.0 - (x.abs() / 0.92).min(1.0).powf(2.3)).powf(0.60);
+        // The lower edge is one round course, although the line above it bends. The open jaw stretches the lip thinner.
+        self.lower(x) - self.bend(x) * (1.0 - self.parted(x)) * full + self.mouth.lips[1] * full * (1.0 - 0.12 * self.joy) * lerp(1.0, 0.68, saturate(self.drop / 24.0))
     }
 
     /// The area between two courses.
@@ -160,7 +170,7 @@ pub fn draw(pen: &Pen, mouth: &Mouth, speech: &Speech, tone: &SkinTone, dark: &M
         // Only the middle of the lower edge is drawn. The sides melt into the skin.
         let under = pen.mask_of(course.line(-0.42, 0.42, |x| course.bottom(x) + 0.2, |x| 1.15 * ink * (1.0 - (x / 0.42).powi(2)).max(0.03)));
         pen.canvas.fill(&under, tone.line.lerp(tone.shade, 0.45), 0.85);
-        let hollow = pen.mask_of(course.between(-0.52, 0.52, |x| course.bottom(x) + 1.8, |x| course.bottom(x) + 1.8 + (2.2 + 0.28 * lower) * (1.0 - (x / 0.52).powi(2)).max(0.0).powf(0.6)));
+        let hollow = pen.mask_of(course.between(-0.52, 0.52, |x| course.bottom(x) + 1.8, |x| course.bottom(x) + 1.8 + (2.0 + 0.22 * lower) * (1.0 - (x / 0.52).powi(2)).max(0.0).powf(0.55)));
         pen.canvas.fill(&hollow.softened(0.35 * unit), tone.shade, 0.90);
 
         for (side, smile) in [(-1.0, speech.smile[0]), (1.0, speech.smile[1])] {
@@ -212,8 +222,8 @@ fn draw_corner(pen: &mut Pen, course: &Course, tone: &SkinTone, side: f32, smile
     let soft = tone.line.lerp(tone.shade, 0.35);
     let joy = smoothstep(0.15, 0.7, smile);
     if joy > 0.0 {
-        let fold = [corner + v2(side * 1.8, -4.2 * joy), corner + v2(side * 3.2, -0.6), corner + v2(side * 2.2, 3.4 * joy)];
-        pen.ink_points(&smooth_curve(&fold), Nib::tapered(1.6 * joy), soft);
+        let fold = [corner + v2(side * 1.0, -2.8 * joy), corner + v2(side * 2.3, -0.5), corner + v2(side * 1.9, 2.4 * joy)];
+        pen.ink_points(&smooth_curve(&fold), Nib::tapered(1.25 * joy), tone.line.lerp(tone.shade, 0.55));
     }
     let grief = smoothstep(0.15, 0.6, -smile);
     if grief > 0.0 {

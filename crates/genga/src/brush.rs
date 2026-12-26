@@ -122,7 +122,9 @@ pub fn contour(pen: &mut Pen, area: &Mask, width: f32, toward: V3, color: V3) {
     let from_light = (v2(0.0, 0.55) - v2(toward.x, toward.y)).normalized();
     for line in area.outlines() {
         let count = line.len();
-        if count < 8 {
+        let around: f32 = line.windows(2).map(|pair| (pair[1] - pair[0]).length()).sum();
+        // The outline of a tiny speck or hole looks like dirt.
+        if count < 8 || around < 24.0 * pen.unit() {
             continue;
         }
         let turn: f32 = (0..count).map(|i| line[i].x * line[(i + 1) % count].y - line[(i + 1) % count].x * line[i].y).sum();

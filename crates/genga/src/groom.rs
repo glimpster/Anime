@@ -7,7 +7,7 @@ use crate::form::{Knot, Net, Relief, Spot, Stance, flat};
 use crate::hair::{HairTone, Wind, on_new_cel};
 use crate::math::{Affine, V2, V3, hash, lerp, saturate, smoothstep, v2, v3};
 use crate::pen::Pen;
-use crate::raster::{Mask, Nib, smooth_curve};
+use crate::raster::{Mask, Nib, Path, smooth_curve};
 use crate::sculpt::Sculpt;
 
 /// Locks between two guides. A guide lists places as "angle,height,gap": the angle around the head in degrees (0 in
@@ -122,6 +122,8 @@ pub struct Groomed {
 const GUIDE: usize = 28;
 const ROWS: usize = 40;
 const COLUMNS: usize = 11;
+/// The longest edge of a gap between locks that shows the hair below, in drawing units.
+const WIDEST_GAP: f32 = 110.0;
 
 fn guide(specification: &str) -> Vec<V3> {
     let knots: Vec<[f32; 3]> = specification
@@ -280,6 +282,17 @@ fn grow(tuft: &Tuft, guides: &[Vec<V3>; 2], growth: &Growth, side: f32, head: &S
     (Clump { course, length, half_width, bare: tuft.bare && growth.large, turned, large: growth.large, seed: growth.seed }, Net { columns: COLUMNS, knots })
 }
 
+/// The holes in an area whose edge is shorter than `limit`.
+fn holes(area: &Mask, limit: f32) -> Path {
+    let sides = |line: &[V2]| -> Vec<(V2, V2)> { line.iter().copied().zip(line.iter().copied().cycle().skip(1)).collect() };
+    let turning = |line: &[V2]| -> f32 { sides(line).iter().map(|(a, b)| a.x * b.y - b.x * a.y).sum() };
+    let around = |line: &[V2]| -> f32 { sides(line).iter().map(|(a, b)| (*b - *a).length()).sum() };
+    let outlines = area.outlines();
+    // The edge of a hole runs the other way round than the edge of the whole area.
+    let whole = outlines.iter().map(|line| turning(line)).max_by(|a, b| a.abs().total_cmp(&b.abs())).unwrap_or(0.0);
+    Path { contours: outlines.into_iter().filter(|line| turning(line) * whole < 0.0 && around(line) < limit).collect() }
+}
+
 /// Pointed teeth of unequal length, 0..1.
 fn teeth(x: f32, seed: i32) -> f32 {
     let tooth = x.floor();
@@ -325,8 +338,8 @@ impl Groomed {
         let clump = |spot: &Spot| &self.clumps[spot.part as usize];
         let hair = relief.mask(|_| 1.0);
         // Between the locks the hair below them shows, never the background.
-        let gaps = hair.softened(3.0 * unit);
-        pen.canvas.fill_with(&gaps, |x, y| (tone.shade, smoothstep(0.62, 0.74, gaps.at(x as i32, y as i32)) / gaps.at(x as i32, y as i32).max(0.1)));
+        let closed = hair.joined(&pen.canvas.mask(&holes(&hair, WIDEST_GAP * unit)));
+        pen.canvas.fill(&closed, tone.shade, 1.0);
         pen.canvas.fill(&hair, tone.tip, 1.0);
         pen.canvas.fill(&relief.mask(|spot| smoothstep(0.45, 0.0, spot.height)), tone.root, 0.6);
 
@@ -348,7 +361,7 @@ impl Groomed {
         let bright = relief.above(|spot| clump(spot).brightness(spot, half, &bright)).outside(&dark);
         pen.canvas.fill(&bright, tone.shine, 0.95);
         self.ink(pen, relief, tone, false);
-        let mut outline = on_new_cel(pen, |pen| contour(pen, &hair, 2.0, finish.toward, tone.line));
+        let mut outline = on_new_cel(pen, |pen| contour(pen, &closed, 2.0, finish.toward, tone.line));
         // Where hair grows out of the skin, a hard line would look like the edge of a cap.
         outline.cut(&self.roots().softened(1.5 * unit).scaled(1.6));
         pen.canvas.over(&outline, 1.0);
@@ -400,6 +413,9 @@ impl Groomed {
     pub fn draw_behind(&self, pen: &mut Pen, finish: &Finish) {
         let tone = &finish.tone;
         let hair = self.behind.mask(|_| 1.0);
+        // A gap can lie between a lock in front of the head, one behind it, and the scalp, which is already on this cel.
+        let gaps = holes(&pen.canvas.alpha().joined(&hair).joined(&self.front.mask(|_| 1.0)), WIDEST_GAP * pen.unit());
+        pen.canvas.fill_path(&gaps, tone.shade, 1.0);
         pen.canvas.fill(&hair, tone.shade.lerp(tone.line, 0.25), 1.0);
         self.ink(pen, &self.behind, tone, true);
         contour(pen, &hair, 2.0, finish.toward, tone.line);
@@ -408,16 +424,20 @@ impl Groomed {
     /// Inks the borders of the locks where nothing lies in front of them, and one fold on wide locks.
     fn ink(&self, pen: &mut Pen, relief: &Relief, tone: &HairTone, inner: bool) {
         let (size, paper) = (pen.unit() * pen.weight, pen.place);
+        let shortest = 34.0 * pen.unit();
         for (part, clump) in self.clumps.iter().enumerate() {
             let random = |k: i32| hash(clump.seed, k, 31);
             let at = |s: f32, across: f32| self.point(paper, part, s, across);
             let seen = |s: f32, across: f32| {
                 let p = at(s, across * 0.93);
-                relief.at(p.x, p.y).is_some_and(|spot| spot.part == part as u16 && spot.normal.z > 0.22)
+                relief.at(p.x, p.y).is_some_and(|spot| spot.part == part as u16 && spot.normal.z > 0.34)
             };
             // Thin locks and locks seen from the side get thin lines, or they would turn black.
             let shown = (0..=8).map(|k| k as f32 / 8.0).map(|s| (at(s, 1.0) - at(s, -1.0)).length()).fold(0.0, f32::max) / pen.unit();
-            let size = size * smoothstep(-6.0, 20.0, shown);
+            if shown < 3.0 {
+                continue;
+            }
+            let size = size * smoothstep(-2.0, 24.0, shown);
             let mut line = |across: f32, from: f32, to: f32, width: f32, color: V3| {
                 let steps = 64;
                 let mut places: Vec<(f32, bool)> = (0..=steps).map(|k| lerp(from, to, k as f32 / steps as f32)).map(|s| (s, seen(s, across))).collect();
@@ -425,10 +445,11 @@ impl Groomed {
                 let holes: Vec<usize> = (3..steps - 2).filter(|k| !places[*k].1 && (1..=3).any(|d| places[k - d].1) && (1..=3).any(|d| places[k + d].1)).collect();
                 holes.into_iter().for_each(|k| places[k].1 = true);
                 for run in places.chunk_by(|a, b| a.1 == b.1) {
-                    if run.len() < 12 || !run[0].1 {
+                    let points: Vec<V2> = run.iter().map(|(s, _)| at(*s, across)).collect();
+                    let drawn: f32 = points.windows(2).map(|pair| (pair[1] - pair[0]).length()).sum();
+                    if !run[0].1 || drawn < shortest {
                         continue;
                     }
-                    let points: Vec<V2> = run.iter().map(|(s, _)| at(*s, across)).collect();
                     let enter = if run[0].0 <= from { 0.55 } else { 0.15 };
                     pen.canvas.ink(&points, Nib::new(width * size, enter, 0.12), color, 1.0);
                 }
@@ -441,5 +462,21 @@ impl Groomed {
                 line(lerp(-0.45, 0.45, random(6)), from, lerp(from + 0.25, 0.92, random(7)), 1.2, tone.line.lerp(tone.shade, 0.35));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::holes;
+    use crate::math::v2;
+    use crate::raster::{Path, rasterize};
+
+    #[test]
+    fn only_small_holes_count_as_gaps_between_locks() {
+        let area = rasterize(&Path::rectangle(100.0, 100.0, 300.0, 200.0), 500, 400);
+        let (small, large) = (rasterize(&Path::ellipse(v2(150.0, 150.0), 8.0, 4.0), 500, 400), rasterize(&Path::ellipse(v2(300.0, 200.0), 50.0, 40.0), 500, 400));
+        let found = holes(&area.outside(&small).outside(&large), 80.0);
+        assert_eq!(found.contours.len(), 1);
+        assert!(found.contains(v2(150.0, 150.0)) && !found.contains(v2(300.0, 200.0)));
     }
 }
