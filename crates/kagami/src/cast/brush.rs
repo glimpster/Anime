@@ -119,6 +119,26 @@ pub fn strays(pen: &mut Pen, courses: &[&str], width: f32, color: V3, wind: &Win
     }
 }
 
+/// A seam: short stitches along a course.
+pub fn stitches(pen: &mut Pen, course: &str, color: V3) {
+    const LENGTH: f32 = 6.0;
+    let spine = curve(course);
+    let mut walked = 0.0;
+    let mut stitch = Vec::new();
+    for pair in spine.windows(2) {
+        let steps = ((pair[1] - pair[0]).length().ceil() as i32).max(1);
+        for k in 0..steps {
+            if walked % (LENGTH * 1.6) < LENGTH {
+                stitch.push(pair[0].lerp(pair[1], k as f32 / steps as f32));
+            } else if stitch.len() > 1 {
+                pen.ink_points(&stitch, Nib::even(0.9), color);
+                stitch.clear();
+            }
+            walked += (pair[1] - pair[0]).length() / steps as f32;
+        }
+    }
+}
+
 pub fn ink_all(pen: &mut Pen, courses: &[&str], nib: Nib, color: V3) {
     for course in courses {
         pen.ink(course, nib, color);

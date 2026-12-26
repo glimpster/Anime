@@ -333,7 +333,7 @@ pub fn varnhagen_fire(time: f32, width: usize, height: usize) -> Vec<u8> {
     let zoom = 1.16 + 0.02 * time;
     let place = Affine::scale(zoom * scale, zoom * scale).then(Affine::translate(960.0 * scale, (500.0 + 3.0 * time) * scale));
     let pen = Pen::new(&mut canvas, place, drawing);
-    let speaking = if (0.6..3.6).contains(&held) { mouth(held) } else { 0.0 };
+    let speaking = if (0.6..1.9).contains(&held) || (2.6..4.0).contains(&held) { mouth(held) } else { 0.0 };
     let pose = varnhagen::Pose { open: blink(held, &[2.3]), mouth: speaking, ..Default::default() };
     let mut cel = on_new_cel(&pen, |pen| varnhagen::draw(pen, &varnhagen::firelight(), &pose));
     let (left, right) = (v2(width as f32 * 0.42, height as f32 * 0.6), v2(width as f32 * 0.70, height as f32 * 0.4));

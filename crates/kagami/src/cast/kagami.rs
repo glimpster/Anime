@@ -300,7 +300,7 @@ fn draw_back_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
 }
 
 fn draw_front_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
-    const CAP: &str = "-70,-250 -56,-292 -10,-332 50,-356 110,-362 170,-356 232,-322 272,-262 298,-196 304,-110 284,-40 250,-10 214,-32 196,-52 186,-110 160,-190 110,-250 20,-262";
+    const CAP: &str = "-70,-250 -56,-292 -10,-342 46,-380 106,-397 168,-382 232,-330 272,-262 298,-196 304,-110 284,-40 250,-10 214,-32 196,-52 186,-110 160,-190 110,-250 20,-262";
     pen.fill(CAP, colors.hair.root);
     // The crown lies behind the parting and closes the shape of the skull.
     let crown: [Guide; 5] = [

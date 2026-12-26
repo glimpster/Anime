@@ -1,6 +1,6 @@
 //! Mira Falkenberg, public prosecutor, seen from her left front. Units: the origin lies between the eyes, the chin at y = 266.
 
-use super::brush::{Guide, brow, grown, shade, strays};
+use super::brush::{Guide, brow, grown, ink_all, shade, soft, stitches, strays};
 use super::eye::{self, EyeShape, EyeTone};
 use genga::canvas::Canvas;
 use genga::hair::{HairLook, HairTone, Lock, Wind, draw_locks, on_new_cel};
@@ -225,7 +225,11 @@ fn draw_mouth(pen: &mut Pen, colors: &Colors, open: f32) {
     pen.canvas.fill(&lip, colors.lip, 0.8);
     pen.ink("-61,172 -50,172 -37,174 -22,172 2,172", Nib::new(2.1, 0.3, 0.35), colors.skin_line);
     let low = open * 24.0;
-    pen.fill(&format!("-44,{:.1}! -32,{:.1} -16,{:.1}! -24,{:.1} -36,{:.1}", 187.0 + low, 185.0 + low, 187.0 + low, 191.0 + low, 191.0 + low), colors.skin_shade);
+    let under = pen.mask(&format!("-54,{0:.1} -36,{1:.1} -8,{0:.1} -22,{2:.1} -40,{2:.1}", 177.0 + low, 176.0 + low, 186.0 + low));
+    pen.canvas.fill(&under.softened(1.6 * pen.unit()), colors.lip, 0.42);
+    let wet = pen.mask(&format!("-38,{0:.1} -32,{1:.1} -24,{0:.1} -31,{2:.1}", 181.0 + low, 179.6 + low, 182.6 + low));
+    pen.canvas.fill(&wet.softened(0.7 * pen.unit()), rgb(0xfff4ea), 0.6);
+    pen.fill(&format!("-44,{:.1}! -32,{:.1} -16,{:.1}! -24,{:.1} -36,{:.1}", 189.0 + low, 187.0 + low, 189.0 + low, 193.0 + low, 193.0 + low), colors.skin_shade);
 }
 
 fn draw_body(pen: &mut Pen, colors: &Colors) {
@@ -240,23 +244,38 @@ fn draw_body(pen: &mut Pen, colors: &Colors) {
     // Coat, then jacket, then blouse collar: each lies inside the one before.
     let coat = pen.fill("226,200 276,262 330,292 400,322 470,360 516,430 540,540 556,760 60,760 40,560 100,420 180,320", colors.coat);
     let far = pen.fill("-34,350 -60,372 -120,396 -186,424 -226,480 -250,570 -266,760 60,760 40,560 20,440", colors.coat);
+    // Low sun from the left, blue sky from the right: the cloth turns from one into the other.
+    let warm = pen.gradient(v2(200.0, 330.0), v2(480.0, 420.0), rgb(0xfde2b4), rgb(0xd8b0a4));
+    pen.canvas.fill(&coat, warm, 0.9);
+    let warm = pen.gradient(v2(-230.0, 430.0), v2(0.0, 480.0), rgb(0xffe8bc), rgb(0xe0b8a4));
+    pen.canvas.fill(&far, warm, 0.9);
     shade(pen, "392,300 420,350 408,420 436,500 424,600 450,760 620,760 620,300", colors.coat_shade, colors.skin_edge, &coat);
-    pen.fill_inside("250,380 300,440 330,520 340,620! 312,540 270,470 222,420!", colors.coat_shade, &coat);
-    pen.fill_inside("330,372 372,430 384,500! 352,450 306,400!", colors.coat_shade, &coat);
+    soft(pen, "470,360 540,440 570,760 500,760 500,560 480,460", 12.0, rgb(0x8f7fb4), 0.75, &coat);
+    // The storm flap over the chest, with the folds that hang from the shoulder.
+    shade(pen, "214,424! 262,452 316,474 372,476 414,452! 420,500 372,506 312,500 262,486 206,470!", colors.coat_shade, colors.skin_edge, &coat);
+    soft(pen, "240,380 292,410 330,460 300,470 256,440 224,410", 7.0, colors.coat_shade, 0.75, &coat);
+    soft(pen, "336,350 384,390 398,450 372,470 356,420 322,380", 6.0, colors.coat_shade, 0.7, &coat);
+    pen.fill_inside("256,392 286,418 312,464! 282,446 248,420!", colors.coat_shade, &coat);
+    pen.fill_inside("352,372 380,404 390,456! 366,424 334,392!", colors.coat_shade, &coat);
+    pen.fill_inside("236,520 270,560 290,640! 256,600 220,560!", colors.coat_shade, &coat);
+    pen.fill_inside("456,470 480,540 484,640! 462,580 446,520!", colors.coat_deep, &coat);
+    pen.ink("226,414 262,452 316,474 372,476 414,452", Nib::new(2.0, 0.2, 0.2), line);
+    stitches(pen, "232,406 266,440 318,462 370,464 408,442", colors.coat_deep);
     pen.fill_inside("-60,430 -84,500 -80,590 -60,760 60,760 40,560 -10,420", colors.coat_shade, &far);
     pen.fill_inside("-186,440 -176,500 -196,580! -200,520!", colors.coat_shade, &far);
     pen.ink("276,262 330,292 400,322 470,360 516,430 540,540 556,760", Nib::new(2.5, 0.1, 0.0), line);
     pen.ink("-60,372 -120,396 -186,424 -226,480 -250,570 -266,760", Nib::new(2.5, 0.1, 0.0), line);
     pen.ink("436,356 414,420 420,500 412,600", Nib::new(2.0, 0.1, 0.4), line);
-    pen.ink("424,372 402,430 408,500", Nib::new(1.2, 0.1, 0.5), colors.coat_deep);
+    stitches(pen, "424,374 403,428 409,500", colors.coat_deep);
     pen.ink("-172,424 -158,480 -166,560", Nib::new(1.8, 0.1, 0.5), line);
-    for fold in ["262,372 300,420 326,486", "340,350 376,400 392,460", "452,420 470,480 466,560", "-120,430 -132,490 -124,560"] {
-        pen.ink(fold, Nib::tapered(1.8), colors.coat_deep);
-    }
+    let folds = ["262,372 294,408 314,456", "346,352 378,398 392,450", "452,420 470,480 466,560", "486,410 502,470 498,540", "-120,430 -132,490 -124,560", "-206,470 -214,530 -204,600"];
+    ink_all(pen, &folds, Nib::tapered(1.8), colors.coat_deep);
     let strap = pen.fill("292,276! 340,292 402,318 462,350 470,366 452,376! 392,350 330,324 284,306! 280,290", colors.coat);
     pen.fill_inside("280,300 340,318 400,344 452,370 480,372 470,340 440,350 380,322 300,292", colors.coat_shade, &strap);
     pen.ink("292,276! 340,292 402,318 462,350 470,366 452,376! 392,350 330,324 284,306! 280,290 292,276", Nib::even(1.9), line);
-    pen.fill("300,290 306,286 312,290 312,297 306,301 300,297", colors.coat_deep);
+    stitches(pen, "300,288 340,300 400,325 456,354", colors.coat_deep);
+    pen.fill("298,290 305,285 313,289 314,298 306,303 299,298", colors.coat_deep);
+    pen.ink("301,294 304,289 309,288", Nib::tapered(1.6), colors.rim);
 
     let suit = pen.fill("230,240! 240,290 214,356 160,430 100,560! -20,560 -70,440 -62,384 -34,350! 30,440 120,380 200,290", colors.blouse);
     pen.fill_inside("240,240 200,340 130,420 80,560 260,560", colors.blouse_shade, &suit);
@@ -281,11 +300,14 @@ fn draw_body(pen: &mut Pen, colors: &Colors) {
     pen.fill_inside("222,186 262,230 262,300 224,370 170,440 140,540 110,540 230,300", colors.coat_shade, &lapel);
     pen.ink("222,186! 258,196 290,240 288,300 262,352! 226,372 236,398! 196,450 160,540", Nib::new(2.3, 0.0, 0.1), line);
     pen.ink("238,236 240,290 210,356 150,440 122,540", Nib::new(2.0, 0.1, 0.1), line);
-    pen.ink("262,212 280,246 278,298 256,340", Nib::new(1.1, 0.1, 0.1), colors.coat_deep);
+    soft(pen, "250,200 280,250 276,300 250,340 244,300 254,250", 5.0, colors.coat, 0.6, &lapel);
+    stitches(pen, "258,206 280,246 278,298 254,344", colors.coat_deep);
+    stitches(pen, "226,398 188,450 152,536", colors.coat_deep);
     let lapel = pen.fill("-30,346! -66,352 -100,384 -108,424! -78,440 -92,462! -80,510 -60,560! -30,560 -56,470 -62,400!", colors.coat);
     pen.fill_inside("-30,346 -50,390 -44,470 -20,560 -46,560 -72,480 -76,400", colors.coat_shade, &lapel);
     pen.ink("-30,346! -66,352 -100,384 -108,424! -78,440 -92,462! -80,510 -60,560", Nib::new(2.3, 0.0, 0.1), line);
     pen.ink("-32,350 -62,400 -56,470 -30,560", Nib::new(2.0, 0.1, 0.1), line);
+    stitches(pen, "-40,356 -66,362 -92,388 -98,418", colors.coat_deep);
 }
 
 fn shine(p: V2) -> f32 {
