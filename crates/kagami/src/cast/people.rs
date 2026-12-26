@@ -27,7 +27,7 @@ const WOMAN: Plan = Plan {
     ],
 };
 
-const WOMAN_NECK: Plan = Plan {
+pub const WOMAN_NECK: Plan = Plan {
     width: "0,80 62,92 63,200 66,262 82,312 130,350 190,385 200,420 0,470",
     front: "-50,80 4,92 0,200 -14,280 -6,320 10,350 30,385 40,420 0,470",
     back: "-50,80 -112,92 -116,200 -134,280 -160,320 -190,350 -210,385 -210,420 -50,470",
@@ -50,7 +50,7 @@ const WOMAN_CHEST: Plan = Plan {
 };
 
 /// A tube around the neck, open to no side.
-const ROLL_NECK: Plan = Plan {
+pub const ROLL_NECK: Plan = Plan {
     width: "0,206 67,208 74,216 75,240 77,268 84,292 98,316 0,330",
     front: "-60,206 4,210 12,218 10,240 4,268 6,292 20,318 -60,330",
     back: "-60,206 -122,208 -130,216 -138,240 -148,268 -160,292 -180,316 -60,330",
@@ -61,8 +61,8 @@ const ROLL_NECK: Plan = Plan {
     hills: &[],
 };
 
-const WOOL: Cloth = Cloth { lit: rgb(0xe9e2da), shade: rgb(0xa79cab), deep: rgb(0x7d7390), line: rgb(0x453a4c), ribs: 34 };
-const NAVY: Cloth = Cloth { lit: rgb(0x3f4a78), shade: rgb(0x262b4e), deep: rgb(0x181a36), line: rgb(0x0f1024), ribs: 0 };
+pub const WOOL: Cloth = Cloth { lit: rgb(0xe9e2da), shade: rgb(0xa79cab), deep: rgb(0x7d7390), line: rgb(0x453a4c), ribs: 34 };
+pub const NAVY: Cloth = Cloth { lit: rgb(0x3f4a78), shade: rgb(0x262b4e), deep: rgb(0x181a36), line: rgb(0x0f1024), ribs: 0 };
 
 const SWEATER: Panel = Panel {
     cloth: WOOL,
@@ -75,7 +75,7 @@ const SWEATER: Panel = Panel {
     outer: false,
 };
 
-const LAPEL: Panel = Panel {
+pub const LAPEL: Panel = Panel {
     cloth: Cloth { lit: rgb(0x4b578a), ..NAVY },
     shape: "82,292! 114,310 140,346 152,392! 126,410 146,430! 112,540 58,640! 62,540 78,430 88,350!",
     rise: 14.0,
@@ -202,7 +202,7 @@ const MAN: Plan = Plan {
     ],
 };
 
-const MAN_NECK: Plan = Plan {
+pub const MAN_NECK: Plan = Plan {
     width: "0,80 70,92 74,200 80,262 104,312 150,350 200,385 210,420 0,470",
     front: "-50,80 14,92 12,190 18,214 6,240 2,290 10,340 36,385 40,420 0,470",
     back: "-50,80 -126,92 -130,200 -150,280 -176,320 -200,350 -220,385 -220,420 -50,470",
@@ -242,12 +242,12 @@ const SHARP_EYE: EyeShape = EyeShape {
     glint_size: v2(0.42, 0.28),
 };
 
-const WORSTED: Cloth = Cloth { lit: rgb(0x34384e), shade: rgb(0x1e2032), deep: rgb(0x131422), line: rgb(0x090a14), ribs: 0 };
-const LINEN: Cloth = Cloth { lit: rgb(0xf4f3f6), shade: rgb(0xa8a9c2), deep: rgb(0x8283a4), line: rgb(0x33334c), ribs: 0 };
+pub const WORSTED: Cloth = Cloth { lit: rgb(0x34384e), shade: rgb(0x1e2032), deep: rgb(0x131422), line: rgb(0x090a14), ribs: 0 };
+pub const LINEN: Cloth = Cloth { lit: rgb(0xf4f3f6), shade: rgb(0xa8a9c2), deep: rgb(0x8283a4), line: rgb(0x33334c), ribs: 0 };
 const SILK: Cloth = Cloth { lit: rgb(0x8c1f2c), shade: rgb(0x561220), deep: rgb(0x3a0c18), line: rgb(0x1c060e), ribs: 0 };
 
 /// The collar of a shirt. Its opening gives the two leaves their shape.
-const SHIRT_COLLAR: Collar = Collar {
+pub const SHIRT_COLLAR: Collar = Collar {
     plan: Plan {
         width: "0,244 76,246 80,256 89,280 101,300 116,320 126,345 130,366 0,376",
         front: "-60,244 18,246 22,256 25,280 37,300 58,320 84,345 98,366 -60,376",
@@ -263,7 +263,19 @@ const SHIRT_COLLAR: Collar = Collar {
     seams: &["8,268 24,300 45,342 80,322"],
 };
 
-const SUIT: &[Panel] = &[
+/// One side of a jacket with its lapel.
+pub const FRONT: Panel = Panel {
+    cloth: Cloth { lit: rgb(0x3d4159), ..WORSTED },
+    shape: "92,302! 132,316 164,350 180,398! 150,414 172,436! 132,540 40,680! 46,580 74,460 100,360!",
+    rise: 15.0,
+    folds: &["92,302! 112,350 96,460 60,600 40,680! 44,590 68,470 92,360"],
+    lines: &["180,396 150,414 122,404"],
+    seams: &["128,310 158,350 171,392", "164,442 124,536 56,648"],
+    mirrored: true,
+    outer: true,
+};
+
+pub const SUIT: &[Panel] = &[
     Panel {
         cloth: LINEN,
         shape: "-104,300! -50,288 0,292 50,288 104,300! 92,400 62,520 26,640 0,680 -26,640 -62,520 -92,400!",
@@ -284,16 +296,7 @@ const SUIT: &[Panel] = &[
         mirrored: false,
     outer: false,
     },
-    Panel {
-        cloth: Cloth { lit: rgb(0x3d4159), ..WORSTED },
-        shape: "92,302! 132,316 164,350 180,398! 150,414 172,436! 132,540 40,680! 46,580 74,460 100,360!",
-        rise: 15.0,
-        folds: &["92,302! 112,350 96,460 60,600 40,680! 44,590 68,470 92,360"],
-        lines: &["180,396 150,414 122,404"],
-        seams: &["128,310 158,350 171,392", "164,442 124,536 56,648"],
-        mirrored: true,
-    outer: true,
-    },
+    FRONT,
 ];
 
 const PARTED_HAIR: &[Tuft] = &[

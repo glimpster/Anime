@@ -107,8 +107,8 @@ fn portrait(canvas: &mut Canvas, person: &Person, view: [f32; 3]) {
 }
 
 /// Writes one picture of a shot, to check it without rendering the film.
-pub fn still(name: &str, time: f32, output: &Path) -> Result<()> {
-    let (width, height) = (1920, 1080);
+pub fn still(name: &str, time: f32, output: &Path, height: usize) -> Result<()> {
+    let width = height * 16 / 9;
     let Some((_, shot)) = shot::SHOTS.iter().find(|(known, _)| *known == name) else {
         return Err(Error::other(format!("there is no shot called '{name}'")));
     };

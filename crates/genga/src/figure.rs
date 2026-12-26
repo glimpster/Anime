@@ -334,10 +334,14 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     // The volume of the hairstyle closes the gaps between the locks.
     let mut volume = Relief::new(pen.canvas.width, pen.canvas.height, pen.place);
     volume.add(HEAD, &Shell { head: &head, gaps: person.volume }, &stance);
-    let covered = |lower: f32| {
-        volume.mask(|spot| (head.level(spot.height) < keys(person.hairline, spot.around.to_degrees().abs()) + lower) as u8 as f32)
+    let covered = |lower: &(dyn Fn(f32) -> f32 + Sync)| {
+        volume.mask(|spot| {
+            let angle = spot.around.to_degrees().abs();
+            (head.level(spot.height) < keys(person.hairline, angle) + lower(angle)) as u8 as f32
+        })
     };
-    let (scalp, volume) = (covered(0.0), covered(-30.0));
+    // Behind the ears the hair hangs a little lower than its roots.
+    let (scalp, volume) = (covered(&|_| 0.0), covered(&|angle| lerp(-30.0, 12.0, smoothstep(95.0, 130.0, angle))));
 
     let back = on_new_cel(pen, |pen| {
         pen.canvas.fill(&volume, dimmed(&person.hair_tone, 0.0).root, 1.0);

@@ -198,7 +198,9 @@ impl Lock {
             let s = (t - self.belly) / (1.0 - self.belly);
             (1.0 - s.powf(self.full)).max(0.0)
         };
-        self.half_width * shape
+        // A lock that passes out of sight ends in a point, never in a straight cut.
+        let point = if self.seen < 1.0 { smoothstep(self.seen, self.seen * 0.70, t).sqrt() } else { 1.0 };
+        self.half_width * shape * point
     }
 
     /// The point at share `t` of the length and at `side` of the width, -1..1.

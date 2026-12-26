@@ -297,7 +297,9 @@ impl Sculpt {
     fn nose_at(&self, p: V2) -> f32 {
         let Some(nose) = &self.nose else { return 0.0 };
         let down = saturate((p.y - nose.root) / (nose.tip - nose.root));
-        let ridge = if p.y < nose.tip { down.powf(nose.sweep) } else { 1.0 - smoothstep(nose.tip, nose.base, p.y) };
+        // The tip is round: the ridge begins to sink a little above it.
+        let above = nose.tip - 0.55 * (nose.base - nose.tip);
+        let ridge = down.powf(nose.sweep) * (1.0 - smoothstep(above, nose.base, p.y));
         let width = lerp(nose.width[0], nose.width[1], down);
         let body = nose.length * ridge * (-(p.x.abs() / width).powf(2.0)).exp();
         let wing = nose.width[1] * 1.05;

@@ -12,7 +12,7 @@ use std::io::{Error, Result};
 use std::path::Path;
 
 const USAGE: &str = "usage: kagami model <name> <file.png> [scale x y]
-       kagami still <shot> <seconds> <file.png>
+       kagami still <shot> <seconds> <file.png> [<height>]
        kagami film <file.mp4> [picture height]";
 
 fn number(word: &str) -> Result<f32> {
@@ -25,7 +25,8 @@ fn main() -> Result<()> {
     match words.as_slice() {
         ["model", name, output] => sheet::model(name, Path::new(output), None),
         ["model", name, output, scale, x, y] => sheet::model(name, Path::new(output), Some([number(scale)?, number(x)?, number(y)?])),
-        ["still", name, time, output] => sheet::still(name, number(time)?, Path::new(output)),
+        ["still", name, time, output] => sheet::still(name, number(time)?, Path::new(output), 1080),
+        ["still", name, time, output, height] => sheet::still(name, number(time)?, Path::new(output), number(height)? as usize),
         ["film", output] => film::render(Path::new(output), 1920, 1080),
         ["film", output, height] => {
             let height = number(height)? as usize;

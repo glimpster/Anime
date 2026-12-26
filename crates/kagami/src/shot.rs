@@ -26,6 +26,10 @@ pub const SHOTS: &[(&str, Shot)] = &[
     ("smile", kagami_smile),
     ("lena", crate::portrait::lena_evening),
     ("reiji", crate::portrait::reiji_night),
+    ("aoi", crate::portrait::aoi_leaves),
+    ("ren", crate::portrait::ren_evening),
+    ("shiori", crate::portrait::shiori_snow),
+    ("genzo", crate::portrait::genzo_lamp),
     ("title", crate::film::title),
     ("film", crate::film::picture),
 ];
