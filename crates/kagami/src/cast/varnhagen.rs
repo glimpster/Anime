@@ -126,7 +126,7 @@ pub fn draw(pen: &mut Pen, colors: &Colors, pose: &Pose) {
     let skin = draw_face(pen, colors, pose);
     let hair = on_new_cel(pen, |pen| draw_hair(pen, colors));
     let unit = pen.unit();
-    let shadow = hair.alpha().shifted(v2(3.0, 6.0) * unit).softened(2.0 * unit).inside(&skin);
+    let shadow = hair.cast(v2(3.0, 6.0) * unit).softened(2.0 * unit).inside(&skin);
     pen.canvas.multiply(&shadow, rgb(0xb08078), 0.7);
     pen.canvas.over(&hair, 1.0);
 }
@@ -210,6 +210,15 @@ fn draw_wrinkles(pen: &mut Pen, colors: &Colors) {
         "-106,200 -98,216 -94,232",
         "120,170 104,206 80,236",
         "146,120 138,160 116,196",
+        "128,-6 146,-20 160,-32",
+        "124,26 138,42 146,62",
+        "-112,2 -122,-4 -130,-12",
+        "58,-24 82,-30 108,-24",
+        "48,-6 70,-12 96,-9",
+        "-52,-10 -72,-14 -92,-9",
+        "20,34 34,58 40,84",
+        "8,50 18,70 22,94",
+        "-26,-66 -10,-72 10,-68",
         "-70,262 -50,252 -30,254",
         "0,262 18,256 34,262",
     ];
@@ -361,6 +370,7 @@ fn draw_hair(pen: &mut Pen, colors: &Colors) {
     pen.canvas.fill(&cap.softened(5.0 * pen.unit()).inside(&cap), colors.hair.root, 1.0);
     // Combed straight back from the forehead, thin enough to see the comb's tracks.
     let guides = [
+        (10.0, "228,30 232,4 246,16 256,50 240,104"),
         (9.0, "186,34 192,-10 206,-40 228,-46 244,-10"),
         (15.0, "184,-10 206,-44 240,-24 256,36 248,96"),
         (17.0, "174,-58 212,-68 250,-34 270,24 258,84"),

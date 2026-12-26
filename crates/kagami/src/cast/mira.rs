@@ -1,6 +1,6 @@
 //! Mira Falkenberg, public prosecutor, seen from her left front. Units: the origin lies between the eyes, the chin at y = 266.
 
-use super::brush::{Guide, grown, shade, strays};
+use super::brush::{Guide, brow, grown, shade, strays};
 use super::eye::{self, EyeShape, EyeTone};
 use genga::canvas::Canvas;
 use genga::hair::{HairLook, HairTone, Lock, Wind, draw_locks, on_new_cel};
@@ -94,7 +94,7 @@ const NEAR_EYE: EyeShape = EyeShape {
     crease: "38,-19 56,-31 84,-36 114,-28 136,-11",
     crease_closed: "40,4 62,8 90,8 116,0 136,-8",
     iris: v2(70.0, -2.0),
-    iris_size: v2(29.5, 35.0),
+    iris_size: v2(31.5, 37.0),
     lash: [0.8, 6.5, 8.5],
     wing: v2(13.0, -7.0),
     spikes: &[(0.84, v2(24.0, -8.0))],
@@ -110,7 +110,7 @@ const FAR_EYE: EyeShape = EyeShape {
     crease: "-51,-18 -64,-29 -84,-34 -104,-25 -117,-10",
     crease_closed: "-54,4 -68,8 -86,7 -103,0 -116,-8",
     iris: v2(-82.0, -2.0),
-    iris_size: v2(22.5, 34.5),
+    iris_size: v2(24.0, 36.5),
     lash: [0.8, 6.0, 7.5],
     wing: v2(-8.0, -6.0),
     spikes: &[(0.86, v2(-15.0, -7.0))],
@@ -133,7 +133,7 @@ pub fn draw(pen: &mut Pen, pose: &Pose) {
     let mut front = on_new_cel(pen, |pen| draw_front_hair(pen, &colors, &wind));
     let unit = pen.unit();
     light_hair(&mut front, pen, &colors);
-    let shadow = front.alpha().shifted(v2(7.0, 13.0) * unit).inside(&face);
+    let shadow = front.cast(v2(7.0, 13.0) * unit).inside(&face);
     pen.canvas.multiply(&shadow, V3::splat(1.0).lerp(rgb(0xd08a90), 0.9), 0.8);
     pen.canvas.over(&front, 1.0);
 }
@@ -143,7 +143,7 @@ fn light_hair(cel: &mut Canvas, pen: &Pen, colors: &Colors) {
     let unit = pen.unit();
     let paint = pen.gradient(v2(-60.0, -200.0), v2(420.0, 60.0), rgb(0xfffaf0), rgb(0xe2c6d0));
     cel.tint(paint);
-    let rim = cel.rim(v2(-3.4, -3.0) * unit).softened(0.7 * unit);
+    let rim = cel.rim(v2(-3.4, -3.0) * unit * pen.weight).softened(0.7 * unit * pen.weight);
     cel.paint_over(&rim, colors.rim, 0.85);
 }
 
@@ -181,9 +181,9 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     eye::draw(pen, &FAR_EYE, &colors.eye, pose.open, v2(pose.gaze.x * 0.75, pose.gaze.y), pose.scene);
     eye::draw(pen, &NEAR_EYE, &colors.eye, pose.open, pose.gaze, pose.scene);
 
-    let brow = rgb(0x8d5c44);
-    pen.fill("31,-48! 44,-56 64,-62 88,-65 114,-59 139,-42! 113,-54 88,-59 62,-55 34,-42!", brow);
-    pen.fill("-45,-46! -60,-56 -82,-62 -102,-56 -120,-40! -101,-51 -82,-56 -62,-50 -47,-41!", brow);
+    let brow_color = rgb(0x8d5c44);
+    brow(pen, "32,-41 46,-51 66,-58 90,-62 114,-57 140,-42", 7.5, brow_color, 31);
+    brow(pen, "-46,-39 -62,-51 -82,-59 -102,-54 -120,-41", 6.8, brow_color, 32);
 
     pen.ink(FACE_LINE, Nib::new(2.3, 0.12, 0.10), colors.skin_line);
     let covered = skin.shifted(v2(5.0, 1.0) * unit);
@@ -340,8 +340,8 @@ fn draw_front_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
     let fringe: [Guide; 12] = [
         (12.0, "116,-318 166,-262 188,-180 184,-84 176,10 188,104 226,180", 1, 1.4),
         (7.0, "120,-320 176,-270 200,-190 200,-90 206,0 230,90 280,160", 1, 1.0),
-        (24.0, "98,-338 20,-330 -74,-280 -134,-196 -160,-100 -168,-10 -160,76", 3, 1.4),
-        (28.0, "100,-338 40,-318 -42,-270 -112,-188 -152,-96 -172,-16", 3, 1.4),
+        (22.0, "98,-338 20,-330 -74,-280 -136,-196 -164,-100 -178,-10 -176,70", 3, 1.2),
+        (27.0, "100,-338 40,-318 -42,-270 -112,-194 -150,-118 -166,-58", 3, 1.4),
         (30.0, "102,-336 50,-304 -18,-248 -84,-170 -130,-90 -160,-36", 3, 1.5),
         (8.0, "104,-336 60,-292 0,-230 -60,-150 -96,-70 -108,-10", 2, 1.5),
         (30.0, "106,-334 76,-288 20,-226 -40,-156 -92,-92 -130,-56", 3, 1.6),
@@ -362,11 +362,4 @@ fn draw_front_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
         "10,-346 60,-372 130,-378 210,-370 270,-346",
     ];
     strays(pen, &courses, 1.0, colors.hair.tip.lerp(colors.hair.strand, 0.4), wind, 700);
-}
-
-pub fn over_sky(canvas: &mut Canvas) {
-    canvas.adjust(|_, y, _| {
-        let c = rgb(0x5a6fb0).lerp(rgb(0xf6b48a), smoothstep(0.0, 1080.0, y));
-        [c.x, c.y, c.z, 1.0]
-    });
 }

@@ -143,6 +143,16 @@ impl Canvas {
         Mask::from_function(0, top as i32, self.width, bottom + 1 - top, |x, y| self.pixels[y as usize * self.width + x as usize][3])
     }
 
+    /// The shadow that this cel throws when it is moved by `by` pixels. Beyond the border of the picture the cel goes on.
+    pub fn cast(&self, by: V2) -> Mask {
+        let (across, down) = (by.x.round() as i32, by.y.round() as i32);
+        Mask::from_function(0, 0, self.width, self.height, |x, y| {
+            let x = (x - across).clamp(0, self.width as i32 - 1) as usize;
+            let y = (y - down).clamp(0, self.height as i32 - 1) as usize;
+            self.pixels[y * self.width + x][3]
+        })
+    }
+
     /// The edge of this cel on the side `toward`, as wide as `toward` in pixels. This is where a light from behind
     /// catches the drawing. The border of the picture does not count as an edge.
     pub fn rim(&self, toward: V2) -> Mask {

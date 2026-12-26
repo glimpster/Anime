@@ -1,6 +1,6 @@
 //! Reiji Kagami from his left front. Units: the origin lies between the eyes, the chin at y = 296.
 
-use super::brush::{Guide, Hatching, grown, hatch, ink_all, shade, soft, strays};
+use super::brush::{Guide, Hatching, brow, grown, hatch, ink_all, shade, soft, strays};
 use super::eye::{self, EyeShape, EyeTone};
 use genga::canvas::Canvas;
 use genga::hair::{HairLook, HairTone, Wind, draw_locks, on_new_cel};
@@ -50,8 +50,8 @@ pub struct Colors {
 /// A dark room: cold light from the window in front of him, everything else sinks into blue black.
 pub fn night() -> Colors {
     Colors {
-        skin: rgb(0xe4e8f2),
-        skin_far: rgb(0xb9c3da),
+        skin: rgb(0xcdd5e8),
+        skin_far: rgb(0xa3aecb),
         skin_shade: rgb(0x4d4f74),
         skin_deep: rgb(0x2b2c4a),
         skin_edge: rgb(0x7f7a9e),
@@ -132,7 +132,7 @@ pub fn draw(pen: &mut Pen, colors: &Colors, pose: &Pose) {
     let face = draw_face(pen, colors, pose);
     let front = on_new_cel(pen, |pen| draw_front_hair(pen, colors, &pose.wind));
     let unit = pen.unit();
-    let shadow = front.alpha().shifted(v2(9.0, 15.0) * unit).inside(&face);
+    let shadow = front.cast(v2(9.0, 15.0) * unit).inside(&face);
     pen.canvas.multiply(&shadow, rgb(0x6a6c92), 0.85);
     pen.canvas.over(&front, 1.0);
 }
@@ -175,8 +175,8 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     ink_all(pen, &["44,31 66,37 92,35", "36,24 46,32 58,38"], Nib::tapered(1.6), line);
     ink_all(pen, &["-54,28 -68,33 -86,31"], Nib::tapered(1.5), colors.skin_edge.lerp(line, 0.4));
 
-    pen.fill("13,-14! 28,-25 60,-37 102,-47 134,-42 162,-22! 132,-34 102,-37 62,-25 38,-13 19,-3!", colors.line);
-    pen.fill("-35,-14! -46,-24 -68,-36 -92,-42 -114,-36 -129,-21! -112,-28 -91,-33 -69,-26 -51,-14 -40,-4!", colors.line);
+    brow(pen, "14,-9 34,-22 66,-33 104,-42 134,-37 162,-22", 10.5, colors.line, 31);
+    brow(pen, "-36,-9 -50,-21 -70,-32 -92,-38 -113,-33 -129,-21", 9.5, colors.line, 32);
     // The line between the brows.
     pen.ink("6,-44 1,-30 3,-16", Nib::tapered(1.8), line);
     pen.ink("-24,-40 -21,-30 -24,-20", Nib::tapered(1.4), line);
@@ -300,16 +300,17 @@ fn draw_back_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
 }
 
 fn draw_front_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
-    const CAP: &str = "-70,-250 -56,-292 -4,-334 60,-362 140,-366 220,-330 268,-268 298,-196 304,-110 284,-40 250,-10 214,-32 196,-52 186,-110 160,-190 110,-250 20,-262";
+    const CAP: &str = "-70,-250 -56,-292 -10,-332 50,-356 110,-362 170,-356 232,-322 272,-262 298,-196 304,-110 284,-40 250,-10 214,-32 196,-52 186,-110 160,-190 110,-250 20,-262";
     pen.fill(CAP, colors.hair.root);
     // The crown lies behind the parting and closes the shape of the skull.
-    let crown: [Guide; 4] = [
-        (24.0, "100,-322 30,-364 -50,-346 -112,-280 -146,-190", 3, 1.3),
-        (26.0, "104,-324 60,-372 0,-362 -70,-322 -120,-250", 3, 1.3),
-        (26.0, "104,-324 150,-376 220,-346 276,-270 304,-170", 3, 1.3),
-        (24.0, "104,-322 130,-366 180,-356 240,-300 280,-220", 3, 1.3),
+    let crown: [Guide; 5] = [
+        (26.0, "150,-330 70,-368 -30,-342 -104,-280 -146,-190", 3, 1.3),
+        (24.0, "120,-338 60,-352 0,-338 -70,-292 -124,-220", 3, 1.3),
+        (26.0, "50,-336 140,-372 218,-338 276,-262 304,-170", 3, 1.3),
+        (24.0, "80,-338 140,-352 196,-332 246,-280 282,-210", 3, 1.3),
+        (5.0, "60,-340 130,-380 214,-352 282,-280 318,-190", 1, 1.0),
     ];
-    draw_locks(pen, &grown(&crown, 0.7, 0.42, wind, 100), &look(colors, 12));
+    draw_locks(pen, &grown(&crown, 0.35, 0.42, wind, 100), &look(colors, 12));
     let side: [Guide; 7] = [
         (28.0, "104,-324 196,-336 278,-262 308,-156 300,-50 264,50", 3, 1.3),
         (8.0, "112,-312 200,-296 268,-216 286,-110 264,-6 226,64", 1, 1.3),
@@ -342,7 +343,7 @@ fn draw_front_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
 pub fn light_in_the_dark(cel: &mut Canvas, scale: f32, window_side: f32, window: V3, back: V3) {
     let middle = cel.width as f32 * 0.5;
     let reach = 420.0 * scale;
-    let share = |x: f32, side: f32| smoothstep(-0.25, 0.35, (x - middle) / reach * side);
+    let share = |x: f32, side: f32| smoothstep(0.12, 0.55, (x - middle) / reach * side);
     let lights = [
         (v2(3.0 * window_side, -2.0), 0.7, window, 0.7, window_side),
         (v2(12.0 * window_side, -4.0), 6.0, window, 0.25, window_side),

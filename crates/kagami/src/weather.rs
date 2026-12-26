@@ -65,6 +65,23 @@ pub fn wet_glass(canvas: &mut Canvas, behind: &Canvas, time: f32, density: f32, 
     }
 }
 
+/// The shadows of running water that a lit, wet window throws into the room. Only what is bright shows them.
+/// `size` is 1 for a portrait and grows with a closer view.
+pub fn water_shadows(cel: &mut Canvas, time: f32, strength: f32, size: f32, seed: i32) {
+    let scale = cel.height as f32 / 1080.0 * size;
+    cel.adjust(|x, y, p| {
+        let (x, y) = (x / scale, y / scale);
+        let lean = x + y * 0.22 + (noise2(x / 70.0, y / 95.0 - time * 0.5, seed) - 0.5) * 46.0;
+        let slow = noise2(lean / 17.0, y / 420.0 - time * 0.42, seed + 1);
+        let quick = noise2(lean / 8.0, y / 150.0 - time * 1.25, seed + 2);
+        let bands = smoothstep(0.52, 0.74, slow * 0.7 + quick * 0.3);
+        let edge = smoothstep(0.44, 0.52, slow * 0.7 + quick * 0.3) * (1.0 - bands);
+        let light = smoothstep(0.12, 0.42, V3 { x: p[0], y: p[1], z: p[2] }.luminance());
+        let factor = 1.0 + light * strength * (edge * 0.35 - bands * 0.62);
+        [p[0] * factor, p[1] * factor, p[2] * lerp(1.0, factor, 0.8), p[3]]
+    });
+}
+
 /// Falling rain as thin streaks. `slant` moves the lower end sideways.
 pub fn rain(canvas: &mut Canvas, time: f32, count: i32, color: V3, opacity: f32, slant: f32, seed: i32) {
     let (width, height) = (canvas.width as f32, canvas.height as f32);

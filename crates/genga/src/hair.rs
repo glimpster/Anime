@@ -263,6 +263,8 @@ pub fn comb(pen: &mut Pen, guides: &[Vec<V2>], count: i32, wind: &Wind, look: &H
         line[i].lerp(line[i + 1], place - i as f32)
     };
     let tone = &look.tone;
+    // Thinner lines need more of them to cover the same area.
+    let count = (count as f32 / pen.weight.powf(1.5)) as i32;
     for i in 0..count {
         let random = |k: i32| hash(i, k, look.seed + 500);
         let place = random(1) * (guides.len() - 1) as f32;

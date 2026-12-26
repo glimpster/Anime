@@ -1,10 +1,9 @@
 //! Drawing habits that all characters share.
 
-use genga::canvas::Canvas;
 use genga::hair::{Lock, Wind};
-use genga::math::{V3, hash, lerp, noise2, smoothstep, v2};
+use genga::math::{V3, hash, lerp, smoothstep, v2};
 use genga::pen::Pen;
-use genga::raster::{Mask, Nib, stroke};
+use genga::raster::{Mask, Nib, Path, curve, stroke};
 
 /// Cuts a shadow out of a painted area. Its border glows in a saturated tone, as thin skin does.
 pub fn shade(pen: &mut Pen, specification: &str, color: V3, edge: V3, area: &Mask) -> Mask {
@@ -81,21 +80,43 @@ pub fn grown(guides: &[Guide], root: f32, belly: f32, wind: &Wind, seed: i32) ->
     locks
 }
 
+/// An eyebrow: a body that starts softly near the nose and ends in a point, with single hairs on top.
+pub fn brow(pen: &mut Pen, course: &str, width: f32, color: V3, seed: i32) {
+    let spine = curve(course);
+    let last = (spine.len() - 1) as f32;
+    let at = |t: f32| {
+        let i = ((t * last) as usize).min(spine.len() - 2);
+        spine[i].lerp(spine[i + 1], t * last - i as f32)
+    };
+    let half = |t: f32| width * 0.5 * smoothstep(-0.10, 0.22, t) * (1.0 - t.powf(2.2));
+    let side = |t: f32| (at((t + 0.02).min(1.0)) - at((t - 0.02).max(0.0))).normalized().perpendicular();
+    let edge = |sign: f32| (0..=30).map(move |i| i as f32 / 30.0).map(move |t| (t, sign));
+    let outline = edge(1.0).chain(edge(-1.0).collect::<Vec<_>>().into_iter().rev());
+    let body = pen.mask_of(Path::polygon(outline.map(|(t, sign)| at(t) + side(t) * (sign * half(t))).collect()));
+    let (start, inner) = (pen.put(at(0.0)), pen.put(at(0.30)));
+    let along = inner - start;
+    let reach = along.dot(along).max(1e-3);
+    pen.canvas.fill_with(&body, |x, y| (color, lerp(0.35, 1.0, ((v2(x, y) - start).dot(along) / reach).clamp(0.0, 1.0))));
+
+    let up = if at(1.0).x > at(0.0).x { 1.0 } else { -1.0 };
+    for i in 0..34 {
+        let random = |k: i32| hash(i, k, seed);
+        let t = (i as f32 + random(1)) / 34.0 * 0.86;
+        let forward = (at((t + 0.05).min(1.0)) - at(t)).normalized();
+        let lift = lerp(1.1, 0.12, smoothstep(0.0, 0.45, t));
+        let base = at(t) + side(t) * (half(t) * lerp(-0.9, 0.9, random(2)));
+        let size = width * lerp(0.8, 1.5, random(3)) * (1.0 - 0.4 * t);
+        let tip = base + (forward + v2(forward.y, -forward.x) * (lift * up)).normalized() * size;
+        pen.ink_points(&[base, base.lerp(tip, 0.55) + forward * (size * 0.08), tip], Nib::new(width * 0.16, 0.6, 0.8), color);
+    }
+}
+
 /// Single hairs that leave the hairstyle.
 pub fn strays(pen: &mut Pen, courses: &[&str], width: f32, color: V3, wind: &Wind, seed: i32) {
     for (i, course) in courses.iter().enumerate() {
         let mask = Lock::new(width, 0.3, 0.4, course).blown(wind, seed + i as i32).mask(pen);
         pen.canvas.fill(&mask, color, 0.9);
     }
-}
-
-/// Lets a painted cel grow brighter or darker in broad, uneven clouds, like gouache.
-pub fn brushed(cel: &mut Canvas, strength: f32, size: f32, seed: i32) {
-    cel.adjust(|x, y, p| {
-        let cloud = noise2(x / size, y / size, seed) * 0.65 + noise2(x / size * 2.7, y / size * 2.7, seed + 1) * 0.35;
-        let factor = 1.0 + (smoothstep(0.2, 0.8, cloud) - 0.5) * 2.0 * strength;
-        [p[0] * factor, p[1] * factor, p[2] * factor, p[3]]
-    });
 }
 
 pub fn ink_all(pen: &mut Pen, courses: &[&str], nib: Nib, color: V3) {

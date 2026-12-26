@@ -4,7 +4,7 @@ use crate::cast::{kagami, mira, varnhagen};
 use crate::{backdrop, city, weather};
 use genga::canvas::{Canvas, Paint};
 use genga::hair::{Wind, on_new_cel};
-use genga::math::{Affine, V3, hash, hold, noise2, rgb, smoothstep, v2, v3};
+use genga::math::{Affine, V2, V3, ease, ease_out, hash, hold, noise2, rgb, smoothstep, v2, v3};
 use genga::pen::Pen;
 use genga::raster::Path;
 use genga::post::{Grade, finish};
@@ -57,6 +57,7 @@ pub fn kagami_night(time: f32, width: usize, height: usize) -> Vec<u8> {
     let pen = Pen::new(&mut canvas, place, drawing);
     let pose = kagami::Pose { open: blink(held, &[1.9]), wind, ..Default::default() };
     let mut cel = on_new_cel(&pen, |pen| kagami::draw(pen, &kagami::night(), &pose));
+    weather::water_shadows(&mut cel, held, 0.8, 1.0, 12);
     kagami::light_in_the_dark(&mut cel, scale, 1.0, rgb(0xbfd6ff), rgb(0xff2028) * beacon);
     canvas.over(&cel, 1.0);
 
@@ -70,6 +71,105 @@ pub fn kagami_night(time: f32, width: usize, height: usize) -> Vec<u8> {
         ..Grade::default()
     };
     finish(&canvas, &grade, (time * RATE) as i32)
+}
+
+/// Places the point `focus` of a drawing in the middle of the picture.
+fn close_on(focus: V2, zoom: f32, width: usize, height: usize) -> Affine {
+    let scale = zoom * height as f32 / 1080.0;
+    Affine::translate(-focus.x, -focus.y).then(Affine::scale(scale, scale)).then(Affine::translate(width as f32 * 0.5, height as f32 * 0.5))
+}
+
+/// Kagami's eyes open in the dark. The city mirrors in them.
+pub fn kagami_eyes(time: f32, width: usize, height: usize) -> Vec<u8> {
+    let scale = height as f32 / 1080.0;
+    let drawing = drawing(time);
+    let held = drawing as f32 * 2.0 / RATE;
+    let beacon = 0.15 + 0.85 * smoothstep(-0.1, 0.8, ((time - 0.5) * std::f32::consts::TAU / 2.8).sin());
+    let mut scene = backdrop::night_city(480, 270);
+    scene.adjust(|_, _, p| [p[0] * 1.5, p[1] * 1.5, p[2] * 1.7, 1.0]);
+
+    let zoom = 3.5 + 0.16 * time;
+    let mut canvas = Canvas::new(width, height);
+    canvas.flood(rgb(0x070a16));
+    let place = close_on(v2(6.0, 8.0), zoom, width, height);
+    let place = Affine::scale(-1.0, 1.0).then(place).then(Affine::translate(-30.0 * scale, 0.0));
+    let mut pen = Pen::new(&mut canvas, place, drawing);
+    pen.weight = 0.62;
+    let open = ease_out(0.7, 1.0, held) * blink(held, &[2.5]);
+    let look = v2(5.0 * (1.0 - ease(1.3, 1.6, held)), 0.0);
+    let pose = kagami::Pose { open, gaze: look, scene: Some(&scene), ..Default::default() };
+    let mut cel = on_new_cel(&pen, |pen| kagami::draw(pen, &kagami::night(), &pose));
+    weather::water_shadows(&mut cel, held, 0.7, zoom * 0.8, 12);
+    let from = v2(width as f32 * 0.55, 0.0);
+    let to = v2(0.0, height as f32 * 0.5);
+    let red = V3::splat(1.0).lerp(v3(3.4, 0.55, 0.6), beacon * 0.75);
+    cel.tint(Paint::Linear { from, to, start: V3::splat(1.0), end: red });
+    canvas.over(&cel, 1.0);
+    let grade = Grade { bloom: 0.6, bloom_from: 0.6, vignette: 0.75, grain: 0.024, contrast: 1.14, shadows: v3(0.92, 0.96, 1.12), ..Grade::default() };
+    finish(&canvas, &grade, (time * RATE) as i32)
+}
+
+/// Mira's eye with the whole evening in it.
+pub fn mira_eye(time: f32, width: usize, height: usize) -> Vec<u8> {
+    let scale = height as f32 / 1080.0;
+    let drawing = drawing(time);
+    let held = drawing as f32 * 2.0 / RATE;
+    let mut scene = backdrop::evening(480, 270);
+    scene.adjust(|_, _, p| [p[0] * 0.42, p[1] * 0.42, p[2] * 0.42, 1.0]);
+
+    let mut canvas = backdrop::evening(width, height).defocused(18.0 * scale);
+    let place = close_on(v2(52.0, 4.0), 4.6 + 0.18 * time, width, height);
+    let mut pen = Pen::new(&mut canvas, place, drawing);
+    pen.weight = 0.62;
+    let wind = Wind { time: held + 0.4, swing: 9.0, push: v2(26.0, -6.0), period: 2.4 };
+    let look = v2(-7.0 * (1.0 - ease(1.2, 1.5, held)), -1.0);
+    let pose = mira::Pose { open: blink(held, &[1.25]), gaze: look, wind, scene: Some(&scene), ..Default::default() };
+    let mut cel = on_new_cel(&pen, |pen| mira::draw(pen, &pose));
+    cel.tint(Paint::Linear {
+        from: v2(width as f32 * 0.1, 0.0),
+        to: v2(width as f32, height as f32 * 0.6),
+        start: v3(0.86, 0.78, 0.74),
+        end: v3(0.72, 0.62, 0.78),
+    });
+    canvas.over(&cel, 1.0);
+    let grade = Grade { bloom: 0.6, bloom_from: 0.62, vignette: 0.3, grain: 0.012, saturation: 1.1, ..Grade::default() };
+    finish(&canvas, &grade, (time * RATE) as i32)
+}
+
+/// Varnhagen's eyes with the fire in them.
+pub fn varnhagen_eyes(time: f32, width: usize, height: usize) -> Vec<u8> {
+    let drawing = drawing(time);
+    let held = drawing as f32 * 2.0 / RATE;
+    let fire = flicker(held);
+    let scene = flames(held, 240, 135);
+
+    let mut canvas = Canvas::new(width, height);
+    canvas.flood(rgb(0x140a0a));
+    let place = close_on(v2(2.0, 0.0), 3.5 + 0.14 * time, width, height);
+    let mut pen = Pen::new(&mut canvas, place, drawing);
+    pen.weight = 0.68;
+    let look = v2(4.0 * ease(0.9, 1.2, held), 0.0);
+    let pose = varnhagen::Pose { open: blink(held, &[0.95]) * (1.0 - 0.22 * ease(1.6, 2.4, held)), gaze: look, scene: Some(&scene), ..Default::default() };
+    let mut cel = on_new_cel(&pen, |pen| varnhagen::draw(pen, &varnhagen::firelight(), &pose));
+    let (left, right) = (v2(0.0, height as f32 * 0.7), v2(width as f32, height as f32 * 0.4));
+    cel.tint(Paint::Linear { from: left, to: right, start: v3(1.05, 0.92, 0.82) * (0.80 + 0.24 * fire), end: v3(0.62, 0.52, 0.60) });
+    canvas.over(&cel, 1.0);
+    weather::specks(&mut canvas, time, 18, v2(30.0, -80.0), rgb(0xff8a3a) * 2.2, 2.6, 9);
+    let grade = Grade { bloom: 0.5, bloom_from: 0.62, vignette: 0.7, grain: 0.024, contrast: 1.12, saturation: 0.94, ..Grade::default() };
+    finish(&canvas, &grade, (time * RATE) as i32)
+}
+
+/// A small picture of an open fire, only seen mirrored in an eye.
+fn flames(time: f32, width: usize, height: usize) -> Canvas {
+    let mut canvas = Canvas::new(width, height);
+    canvas.adjust(|x, y, _| {
+        let (u, v) = (x / width as f32 - 0.5, 1.0 - y / height as f32);
+        let lick = noise2(u * 9.0, v * 3.0 - time * 3.4, 3) * 0.7 + noise2(u * 21.0, v * 7.0 - time * 5.2, 4) * 0.3;
+        let heat = smoothstep(0.42, 0.62, lick + 0.36 - v * 0.55 - u.abs() * 0.9);
+        let color = rgb(0xff5a14).lerp(rgb(0xffe09a), smoothstep(0.3, 1.0, heat)) * (1.5 * heat);
+        [color.x, color.y, color.z, 1.0]
+    });
+    canvas
 }
 
 /// The light of an open fire: never still, never quite dark.

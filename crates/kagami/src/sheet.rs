@@ -37,7 +37,7 @@ pub fn model(name: &str, output: &Path, zoom: Option<[f32; 3]>) -> Result<()> {
         }
         "evening" => canvas = backdrop::evening(width, height),
         "mira" => {
-            mira::over_sky(&mut canvas);
+            canvas.flood(rgb(0x9a90c0));
             let [scale, x, y] = zoom.unwrap_or([1.2, 150.0, 60.0]);
             let place = Affine::translate(-x, -y).then(Affine::scale(scale, scale)).then(Affine::translate(960.0, 540.0));
             let wind = Wind { time: 0.4, swing: 14.0, push: v2(46.0, -10.0), period: 2.4 };
@@ -110,6 +110,9 @@ pub fn still(name: &str, time: f32, output: &Path) -> Result<()> {
         "mira" => shot::mira_evening(time, width, height),
         "kagami" => shot::kagami_night(time, width, height),
         "varnhagen" => shot::varnhagen_fire(time, width, height),
+        "kagami-eyes" => shot::kagami_eyes(time, width, height),
+        "mira-eye" => shot::mira_eye(time, width, height),
+        "varnhagen-eyes" => shot::varnhagen_eyes(time, width, height),
         _ => return Err(Error::other(format!("there is no shot called '{name}'"))),
     };
     write_png(output, &picture, width, height)
