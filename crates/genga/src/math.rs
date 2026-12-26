@@ -339,19 +339,30 @@ pub fn fractal2(x: f32, y: f32, octaves: u32, seed: i32) -> f32 {
 }
 
 #[inline]
-fn srgb_to_linear(c: f32) -> f32 {
-    if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
-}
-
-#[inline]
 pub fn linear_to_srgb(c: f32) -> f32 {
     if c <= 0.003_130_8 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 }
 }
 
 /// Converts a `0xRRGGBB` screen colour to linear light, the space all drawing happens in.
-pub fn rgb(hex: u32) -> V3 {
-    let channel = |shift: u32| srgb_to_linear(((hex >> shift) & 255) as f32 / 255.0);
-    v3(channel(16), channel(8), channel(0))
+/// It is `const`, so that palettes can be constants. That is why the power is worked out by hand.
+pub const fn rgb(hex: u32) -> V3 {
+    const fn channel(value: u32) -> f32 {
+        let c = (value & 255) as f64 / 255.0;
+        if c <= 0.04045 {
+            return (c / 12.92) as f32;
+        }
+        let base = (c + 0.055) / 1.055;
+        // base^2.4 = base^2 * (base^2)^(1/5), with the fifth root by Newton's method.
+        let square = base * base;
+        let mut root = 1.0;
+        let mut round = 0;
+        while round < 24 {
+            root = (4.0 * root + square / (root * root * root * root)) / 5.0;
+            round += 1;
+        }
+        (square * root) as f32
+    }
+    v3(channel(hex >> 16), channel(hex >> 8), channel(hex))
 }
 
 /// A small, fast random stream for light sampling.

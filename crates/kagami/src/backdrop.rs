@@ -3,7 +3,7 @@
 use genga::canvas::{Canvas, Paint};
 use std::hash::{Hash, Hasher};
 use crate::city::{CityLight, Site, footbridge, skyline};
-use genga::math::{V3, fractal2, hash, lerp, rgb, smoothstep, v2, v3};
+use genga::math::{fractal2, hash, lerp, rgb, smoothstep, v2, v3};
 use genga::raster::Path;
 use genga::sky::{Outlook, Sky, tower};
 

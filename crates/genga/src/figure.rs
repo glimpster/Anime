@@ -1,17 +1,18 @@
 //! Draws a person: forms give the volume, ink and flat colour give the picture.
 
-use crate::brush::brow;
+use crate::brush::{brow, stitches};
 use crate::canvas::Canvas;
 use crate::eye::{self, EyeShape, EyeTone, Glance};
-use crate::form::{Relief, Stance};
+use crate::form::{Form, Relief, Stance};
 use crate::groom::{Tuft, dimmed, groom};
 use crate::hair::{HairLook, HairTone, Wind, on_new_cel};
-use crate::math::{V2, V3, lerp, smoothstep, v2, v3};
+use crate::math::{V2, V3, keys, lerp, smoothstep, v2, v3};
 use crate::pen::Pen;
-use crate::raster::{Mask, Nib, Path};
-use crate::sculpt::{Plan, Sculpt};
+use crate::raster::{Mask, Nib, Path, stroke};
+use crate::sculpt::{Plan, Sculpt, Shell};
 
 /// Everything that makes a person look like this person.
+#[derive(Clone, Copy)]
 pub struct Person {
     pub head: Plan,
     pub neck: Plan,
@@ -25,10 +26,52 @@ pub struct Person {
     pub brow_color: V3,
     pub mouth: Mouth,
     pub skin: SkinTone,
+    /// Lines of age and character on the front chart of the face.
+    pub marks: &'static [&'static str],
     pub hair: &'static [Tuft],
     pub hair_tone: HairTone,
     /// Lower edge of the scalp as "angle,height" from the front to the back.
     pub hairline: &'static [(f32, f32)],
+    pub chest: Plan,
+    pub outfit: Outfit,
+}
+
+/// Clothes. All shapes are drawn on the front chart of the chest.
+#[derive(Clone, Copy)]
+pub struct Outfit {
+    /// The innermost garment covers the whole chest.
+    pub base: Cloth,
+    /// A tube of cloth around the neck.
+    pub collar: Option<(Plan, Cloth)>,
+    /// From the inside to the outside.
+    pub panels: &'static [Panel],
+    /// Folds of the base garment.
+    pub folds: &'static [&'static str],
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Cloth {
+    pub lit: V3,
+    pub shade: V3,
+    pub deep: V3,
+    pub line: V3,
+    /// Number of knitted ribs around a collar, or 0.
+    pub ribs: usize,
+}
+
+/// A piece of cloth that lies on the chest, such as one side of a coat, a lapel or a tie.
+#[derive(Clone, Copy, Debug)]
+pub struct Panel {
+    pub cloth: Cloth,
+    pub shape: &'static str,
+    /// How far the piece stands off the chest.
+    pub rise: f32,
+    /// Shadows of folds.
+    pub folds: &'static [&'static str],
+    pub lines: &'static [&'static str],
+    pub seams: &'static [&'static str],
+    /// The same piece also lies on the other side.
+    pub mirrored: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -57,6 +100,7 @@ pub struct SkinTone {
 #[derive(Clone, Copy)]
 pub struct Acting<'a> {
     pub head: Stance,
+    pub chest: Stance,
     /// 0 is closed, 1 is the normal gaze.
     pub open: f32,
     pub gaze: V2,
@@ -74,15 +118,111 @@ pub struct Light {
     pub toward: V3,
     /// How far the light reaches around the form. 0 stops where it touches, higher values shade more.
     pub border: f32,
+    /// Colour of what the light reaches and of what lies in shadow, as factors.
+    pub key: V3,
+    pub ambient: V3,
+    /// Lights from behind that draw a bright edge: direction in the picture, width in drawing units, colour.
+    pub rims: [Option<Rim>; 2],
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Rim {
+    pub toward: V2,
+    pub width: f32,
+    pub color: V3,
+}
+
+impl Light {
+    /// Plain daylight, to judge a drawing.
+    pub const STUDIO: Light =
+        Light { toward: v3(-0.55, -0.45, 0.62), border: 0.12, key: V3::splat(1.0), ambient: V3::splat(1.0), rims: [None, None] };
+
+    fn on_skin(&self, tone: &SkinTone) -> SkinTone {
+        SkinTone {
+            lit: tone.lit * self.key,
+            turned: tone.turned * self.key.lerp(self.ambient, 0.3),
+            shade: tone.shade * self.ambient,
+            deep: tone.deep * self.ambient,
+            edge: tone.edge * self.key.lerp(self.ambient, 0.35),
+            line: tone.line * self.ambient,
+            blush: tone.blush * self.key,
+            lip: tone.lip * self.key.lerp(self.ambient, 0.4),
+        }
+    }
+
+    fn on_hair(&self, tone: &HairTone) -> HairTone {
+        let between = self.key.lerp(self.ambient, 0.4);
+        HairTone {
+            root: tone.root * between,
+            tip: tone.tip * self.key,
+            shade: tone.shade * self.ambient,
+            strand: tone.strand * self.ambient,
+            shine: tone.shine * self.key,
+            line: tone.line * self.ambient,
+        }
+    }
+
+    fn on_cloth(&self, cloth: &Cloth) -> Cloth {
+        Cloth { lit: cloth.lit * self.key, shade: cloth.shade * self.ambient, deep: cloth.deep * self.ambient, line: cloth.line * self.ambient, ..*cloth }
+    }
+
+    fn on_eye(&self, tone: &EyeTone) -> EyeTone {
+        let between = self.key.lerp(self.ambient, 0.35);
+        EyeTone {
+            ball: tone.ball * between,
+            ball_shade: tone.ball_shade * self.ambient,
+            iris_top: tone.iris_top * between,
+            iris: tone.iris * between,
+            iris_low: tone.iris_low * between,
+            ring: tone.ring * self.ambient,
+            pupil: tone.pupil * self.ambient,
+            glint: tone.glint,
+            glow: tone.glow * self.key,
+            lash: tone.lash * self.ambient,
+            lash_soft: tone.lash_soft * self.ambient,
+            crease: tone.crease * self.ambient,
+        }
+    }
 }
 
 /// Where the head turns on the neck.
 pub const NAPE: V3 = v3(0.0, 90.0, -60.0);
 
+/// Where the chest turns.
+pub const SPINE: V3 = v3(0.0, 420.0, -90.0);
+
 const HEAD: u8 = 0;
 const NECK: u8 = 1;
+const CHEST: u8 = 2;
+const COLLAR: u8 = 3;
 
+/// Draws the person on a cel of its own, lights its edges and lays it on the canvas.
 pub fn draw(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
+    let unit = pen.unit();
+    let mut cel = on_new_cel(pen, |pen| draw_unlit(pen, person, acting, light));
+    for rim in light.rims.iter().flatten() {
+        let toward = rim.toward.normalized();
+        let wide = cel.rim(toward * (rim.width * 4.5 * unit)).softened(rim.width * 2.2 * unit);
+        cel.glow(&wide, rim.color, 0.32);
+        let edge = cel.rim(toward * (rim.width * unit)).softened(0.5 * unit);
+        cel.glow(&edge, rim.color, 1.0);
+    }
+    pen.canvas.over(&cel, 1.0);
+}
+
+fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
+    let person = &Person {
+        skin: light.on_skin(&person.skin),
+        hair_tone: light.on_hair(&person.hair_tone),
+        eye_tone: light.on_eye(&person.eye_tone),
+        brow_color: person.brow_color * light.ambient,
+        outfit: Outfit {
+            base: light.on_cloth(&person.outfit.base),
+            collar: person.outfit.collar.map(|(plan, cloth)| (plan, light.on_cloth(&cloth))),
+            ..person.outfit
+        },
+        ..*person
+    };
     let head = Sculpt::new(&person.head);
     let neck = Sculpt::new(&person.neck);
     let stance = acting.head;
@@ -98,13 +238,37 @@ pub fn draw(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
         seed: 7,
     };
 
-    let back = on_new_cel(pen, |pen| hair.draw(pen, &look, true));
+    // The volume of the hairstyle closes the gaps between the locks.
+    let mut volume = Relief::new(pen.canvas.width, pen.canvas.height, pen.place);
+    volume.add(HEAD, &Shell { head: &head, gap: 20.0 }, &stance);
+    let scalp = volume.mask(|spot| {
+        let limit = keys(person.hairline, spot.around.to_degrees().abs());
+        (head.level(spot.height) < limit) as u8 as f32
+    });
+    let volume = volume.mask(|spot| (head.level(spot.height) < 0.0) as u8 as f32);
+
+    let back = on_new_cel(pen, |pen| {
+        pen.canvas.fill(&volume, dimmed(&person.hair_tone, 0.0).root, 1.0);
+        hair.draw(pen, &look, true);
+    });
     pen.canvas.over(&back, 1.0);
 
+    let chest = Sculpt::new(&person.chest);
+    let mix = |a: f32, b: f32| lerp(b, a, 0.45);
+    let between = Stance {
+        turn: mix(stance.turn, acting.chest.turn),
+        nod: mix(stance.nod, acting.chest.nod),
+        tilt: mix(stance.tilt, acting.chest.tilt),
+        pivot: v3(0.0, 330.0, -90.0),
+    };
     let mut relief = Relief::new(pen.canvas.width, pen.canvas.height, pen.place);
-    let half = Stance { turn: stance.turn * 0.4, nod: stance.nod * 0.3, tilt: stance.tilt * 0.4, pivot: v3(0.0, 330.0, -90.0) };
     relief.add(HEAD, &head, &stance);
-    relief.add(NECK, &neck, &half);
+    relief.add(NECK, &neck, &between);
+    relief.add(CHEST, &chest, &acting.chest);
+    let collar = person.outfit.collar.map(|(plan, cloth)| (Sculpt::new(&plan), cloth));
+    if let Some((form, _)) = &collar {
+        relief.add(COLLAR, form, &between);
+    }
     let dark = relief.above(|spot| light.border - spot.normal.dot(toward)).joined(&relief.cast(toward, 170.0));
 
     for side in [-1.0, 1.0] {
@@ -112,8 +276,12 @@ pub fn draw(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
             draw_ear(pen, person, &head, &stance, side, toward);
         }
     }
-    draw_skin(pen, person, &relief, &dark, NECK);
-    draw_skin(pen, person, &relief, &dark, HEAD);
+    draw_skin(pen, person, &relief, &dark, toward, NECK);
+    draw_clothes(pen, &person.outfit, light, &chest, &acting.chest, &relief, &dark);
+    if let Some((form, cloth)) = &collar {
+        draw_collar(pen, form, cloth, &between, &relief, &dark);
+    }
+    draw_skin(pen, person, &relief, &dark, toward, HEAD);
     for side in [-1.0, 1.0] {
         if stance.turn * side >= 0.35 {
             draw_ear(pen, person, &head, &stance, side, toward);
@@ -122,12 +290,8 @@ pub fn draw(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     let skin = relief.part(HEAD);
     draw_face(pen, person, acting, &head, &relief, &skin);
 
-    let scalp = relief.mask(|spot| {
-        let limit = crate::math::keys(person.hairline, spot.around.to_degrees().abs());
-        (spot.part == HEAD && head.level(spot.height) < limit) as u8 as f32
-    });
     let front = on_new_cel(pen, |pen| {
-        pen.canvas.fill(&scalp, dimmed(&person.hair_tone, 0.2).root, 1.0);
+        pen.canvas.fill(&scalp, dimmed(&person.hair_tone, 0.3).root, 1.0);
         hair.draw(pen, &look, false);
     });
     let unit = pen.unit();
@@ -137,7 +301,7 @@ pub fn draw(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     pen.canvas.over(&front, 1.0);
 }
 
-fn draw_skin(pen: &mut Pen, person: &Person, relief: &Relief, dark: &Mask, part: u8) {
+fn draw_skin(pen: &mut Pen, person: &Person, relief: &Relief, dark: &Mask, toward: V3, part: u8) {
     let tone = &person.skin;
     let unit = pen.unit();
     let skin = relief.part(part);
@@ -147,13 +311,93 @@ fn draw_skin(pen: &mut Pen, person: &Person, relief: &Relief, dark: &Mask, part:
     let dark = dark.clone().inside(&skin);
     pen.canvas.fill(&dark.softened(2.4 * unit).inside(&skin), tone.edge, 0.7);
     pen.canvas.fill(&dark, tone.shade, 1.0);
-    // The deepest part of a shadow lies away from its border.
-    let deep = dark.softened(26.0 * unit).inside(&dark);
-    pen.canvas.fill_with(&dark, |x, y| (tone.deep, 0.75 * smoothstep(0.62, 1.0, deep.at(x as i32, y as i32))));
+    // Shadows grow deeper where the skin turns away from the light, and on the neck close to the chin.
+    let deep = relief.mask(|spot| {
+        let away = smoothstep(-0.10, -0.75, spot.normal.dot(toward));
+        let covered = if part == NECK { smoothstep(0.55, 0.25, spot.height) } else { 0.0 };
+        if spot.part == part { away.max(covered) } else { 0.0 }
+    });
+    pen.canvas.fill(&deep.inside(&dark), tone.deep, 0.8);
     let nib = Nib::even(2.3 * unit * pen.weight);
     for line in skin.outlines() {
         let closed: Vec<V2> = line.iter().chain(line.first()).copied().collect();
         pen.canvas.ink(&closed, nib, tone.line, 1.0);
+    }
+}
+
+/// Fills a piece of cloth and its shadow.
+fn lay_cloth(pen: &mut Pen, cloth: &Cloth, area: &Mask, dark: &Mask) {
+    let unit = pen.unit();
+    pen.canvas.fill(area, cloth.lit, 1.0);
+    let dark = dark.clone().inside(area);
+    pen.canvas.fill(&dark, cloth.shade, 1.0);
+    let deep = dark.softened(20.0 * unit).inside(&dark);
+    pen.canvas.fill_with(&dark, |x, y| (cloth.deep, 0.7 * smoothstep(0.6, 1.0, deep.at(x as i32, y as i32))));
+}
+
+fn draw_clothes(pen: &mut Pen, outfit: &Outfit, light: &Light, chest: &Sculpt, stance: &Stance, relief: &Relief, dark: &Mask) {
+    let unit = pen.unit();
+    let body = relief.part(CHEST);
+    let line_width = 2.4;
+    lay_cloth(pen, &outfit.base, &body, dark);
+    let chart = chest.chart(stance);
+    {
+        let mut pen = pen.with_bend(&chart);
+        for fold in outfit.folds {
+            pen.fill_inside(fold, outfit.base.shade, &body);
+        }
+    }
+    for line in body.outlines() {
+        let closed: Vec<V2> = line.iter().chain(line.first()).copied().collect();
+        pen.canvas.ink(&closed, Nib::even(line_width * unit * pen.weight), outfit.base.line, 1.0);
+    }
+    for panel in outfit.panels {
+        let panel = &Panel { cloth: light.on_cloth(&panel.cloth), ..*panel };
+        let sides: &[f32] = if panel.mirrored { &[-1.0, 1.0] } else { &[1.0] };
+        for side in sides {
+            let raised = |p: V2| stance.see(chest.face(v2(p.x * side, p.y)) + v3(0.0, 0.0, panel.rise));
+            let mut cel = on_new_cel(pen, |pen| {
+                let mut pen = pen.with_bend(&raised);
+                let area = pen.mask(panel.shape);
+                lay_cloth(&mut pen, &panel.cloth, &area, dark);
+                for fold in panel.folds {
+                    pen.fill_inside(fold, panel.cloth.shade, &area);
+                }
+                for line in panel.lines {
+                    pen.ink(line, Nib::new(1.9, 0.2, 0.3), panel.cloth.line);
+                }
+                for seam in panel.seams {
+                    stitches(&mut pen, seam, panel.cloth.deep);
+                }
+                let closed: Vec<V2> = pen.path(panel.shape).contours.concat();
+                let closed: Vec<V2> = closed.iter().chain(closed.first()).copied().collect();
+                pen.canvas.ink(&closed, Nib::even(line_width * unit * pen.weight), panel.cloth.line, 1.0);
+            });
+            cel.cut(&relief.mask(|spot| (spot.part == HEAD) as u8 as f32));
+            let shadow = cel.cast(v2(4.0, 7.0) * (unit * (panel.rise / 8.0).min(1.6))).softened(1.0 * unit).inside(&body);
+            pen.canvas.multiply(&shadow, V3::splat(0.55), 0.7);
+            pen.canvas.over(&cel, 1.0);
+        }
+    }
+}
+
+fn draw_collar(pen: &mut Pen, form: &Sculpt, cloth: &Cloth, stance: &Stance, relief: &Relief, dark: &Mask) {
+    let unit = pen.unit();
+    let area = relief.part(COLLAR);
+    lay_cloth(pen, cloth, &area, dark);
+    for i in 0..cloth.ribs {
+        let angle = (i as f32 + 0.5) / cloth.ribs as f32 * std::f32::consts::TAU - std::f32::consts::PI;
+        let rib: Vec<V2> = (0..=16)
+            .map(|k| form.surface(angle, lerp(0.22, 0.80, k as f32 / 16.0)))
+            .filter(|p| stance.rotate(v3(angle.sin(), 0.0, angle.cos())).z > 0.05 && p.y.is_finite())
+            .map(|p| pen.place.apply(stance.see(p)))
+            .collect();
+        let mask = pen.canvas.mask(&stroke(&rib, Nib::tapered(1.7 * unit * pen.weight))).inside(&area);
+        pen.canvas.fill(&mask, cloth.deep, 0.9);
+    }
+    for line in area.outlines() {
+        let closed: Vec<V2> = line.iter().chain(line.first()).copied().collect();
+        pen.canvas.ink(&closed, Nib::even(2.3 * unit * pen.weight), cloth.line, 1.0);
     }
 }
 
@@ -176,9 +420,15 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
     let tone = &person.skin;
     let unit = pen.unit();
     let chart = head.chart(stance);
-    let faces_us = |p: V2| stance.rotate(head.face(p) - v3(0.0, p.y, -60.0)).z > 0.0;
+    let faces_us = |p: V2| stance.rotate((head.face(p) - v3(0.0, p.y, -60.0)).normalized()).z > 0.16;
 
-    pen.canvas.fill(&relief.folds(HEAD, 2.2), tone.line, 1.0);
+    pen.canvas.fill(&relief.folds(HEAD, 2.2 * pen.weight), tone.line, 1.0);
+    {
+        let mut pen = pen.with_bend(&chart);
+        for mark in person.marks {
+            pen.ink_inside(mark, Nib::tapered(1.9), tone.line, skin);
+        }
+    }
 
     if faces_us(v2(0.0, person.mouth.y)) {
         draw_mouth(&mut pen.with_bend(&chart), person, acting);
@@ -186,8 +436,11 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
         if let Some(nose) = &person.head.nose {
             let (tip, base, wide) = (nose.tip, nose.base, nose.width[1]);
             for side in [-1.0, 1.0] {
+                if side * stance.turn < -0.12 {
+                    continue;
+                }
                 let nostril = format!("{},{} {},{} {},{}", side * wide * 0.28, base - 3.0, side * wide * 0.62, base - 6.5, side * wide * 0.95, base - 3.0);
-                pen.ink(&nostril, Nib::tapered(2.1), tone.line);
+                pen.ink(&nostril, Nib::tapered(1.8), tone.line.lerp(tone.shade, 0.25));
             }
             let gleam = pen.mask_of(Path::ellipse(v2(-2.5, tip - 5.0), 2.6, 3.6)).softened(1.0 * unit);
             pen.canvas.fill(&gleam, V3::splat(1.0), 0.65);
@@ -199,7 +452,15 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
         if !faces_us(at) {
             continue;
         }
-        let local = |p: V2| chart(v2(at.x + p.x * side, at.y + p.y));
+        // An eye drawn fully around the curve of the face looks squeezed on the far side. Animators keep it flatter.
+        let middle = chart(at);
+        let across = (chart(at + v2(24.0, 0.0)) - chart(at - v2(24.0, 0.0))) * (1.0 / 48.0);
+        let across = across * across.length().max(0.1).powf(-0.4);
+        let down = (chart(at + v2(0.0, 24.0)) - chart(at - v2(0.0, 24.0))) * (1.0 / 48.0);
+        let local = |p: V2| {
+            let round = chart(v2(at.x + p.x * side, at.y + p.y));
+            round.lerp(middle + across * (p.x * side) + down * p.y, 0.75)
+        };
         let mut cel = on_new_cel(pen, |pen| {
             let mut pen = pen.with_bend(&local);
             let blush = pen.mask_of(Path::ellipse(v2(8.0, 62.0), 36.0, 14.0)).softened(11.0 * unit).inside(skin);

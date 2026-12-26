@@ -194,6 +194,18 @@ impl Sculpt {
     }
 }
 
+/// The volume of a hairstyle over the skull, without its single locks.
+pub struct Shell<'a> {
+    pub head: &'a Sculpt,
+    pub gap: f32,
+}
+
+impl Form for Shell<'_> {
+    fn surface(&self, around: f32, height: f32) -> V3 {
+        self.head.around(around, self.head.level(height), self.gap).0
+    }
+}
+
 /// Roundness of the horizontal sections: 2 is an ellipse, higher is boxier.
 const FRONT: f32 = 2.25;
 const BACK: f32 = 2.05;

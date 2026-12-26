@@ -103,28 +103,33 @@ pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward
             for i in 0..tuft.count {
                 let seed = number as i32 * 131 + i as i32 * 7 + if *side < 0.0 { 5003 } else { 0 };
                 let random = |k: i32| (hash(seed, k, 17) - 0.5) * tuft.loose;
-                let share = if tuft.count > 1 { saturate((i as f32 + random(1) * 1.2) / (tuft.count - 1) as f32) } else { 0.5 };
-                let end = 1.0 - (random(2) + 0.5 * tuft.loose) * 0.22;
+                let share = if tuft.count > 1 { saturate((i as f32 + random(1) * 0.7) / (tuft.count - 1) as f32) } else { 0.5 };
+                let end = 1.0 - (random(2) + 0.5 * tuft.loose) * 0.30;
                 let bow = random(3) * 16.0;
                 let mut spine = Vec::with_capacity(STEPS + 1);
                 let mut outward = Vec::with_capacity(STEPS + 1);
+                let mut ring = Vec::with_capacity(STEPS + 1);
                 for k in 0..=STEPS {
                     let t = k as f32 / STEPS as f32 * end;
                     let place = t * STEPS as f32;
                     let row = (place as usize).min(STEPS - 1);
                     let on = |line: &[V3]| line[row].lerp(line[row + 1], place - row as f32);
                     let p = on(&from).lerp(on(&to), share);
+                    // Roots spread a little, so the crown does not look like a single point.
+                    let p = p + v3(0.0, random(8).abs() * 26.0 * smoothstep(0.12, 0.0, t), 0.0);
                     let angle = (p.x + bow * t * t) * side;
                     let (point, out) = head.around(angle.to_radians(), p.y, p.z + random(4) * 14.0 * smoothstep(0.0, 0.5, t));
                     spine.push(stance.apply(point));
                     outward.push(stance.rotate(out));
+                    // The ring of light belongs to the round of the skull. Hair that hangs down shines much less.
+                    ring.push(lerp(0.30, 1.0, smoothstep(30.0, -70.0, p.y)));
                 }
                 let mut gloss = Vec::with_capacity(STEPS + 1);
                 for k in 0..=STEPS {
                     let along = (spine[(k + 1).min(STEPS)] - spine[k.saturating_sub(1)]).normalized();
                     // Hair shines where the light meets it squarely. A little scatter breaks the ring into teeth.
-                    let off = along.dot(half) + 0.10 * outward[k].dot(half) + random(5) * 0.16;
-                    gloss.push((1.0 - (off / 0.24).powi(2)).max(0.0) * smoothstep(0.15, 0.6, outward[k].dot(half)));
+                    let off = along.dot(half) + 0.10 * outward[k].dot(half) + random(5) * 0.12;
+                    gloss.push((1.0 - (off / 0.19).powi(2)).max(0.0) * smoothstep(0.15, 0.6, outward[k].dot(half)) * ring[k]);
                 }
                 let middle = STEPS * 3 / 5;
                 let mean = |values: &[V3], pick: &dyn Fn(&V3) -> f32| values.iter().map(pick).sum::<f32>() / values.len() as f32;
