@@ -1,6 +1,7 @@
 //! An eye built in layers, the way key animators paint them: ball, iris, lens, lid shadow, lights, lashes.
 
-use genga::math::{V2, V3, hash, lerp, v2};
+use genga::canvas::Canvas;
+use genga::math::{V2, V3, hash, lerp, smoothstep, v2, v3};
 use genga::pen::Pen;
 use genga::raster::{Nib, Path, curve, smooth_curve};
 
@@ -57,7 +58,8 @@ fn pick(line: &[V2], t: f32) -> V2 {
 }
 
 /// `open` is 0 for closed and 1 for the normal gaze. `gaze` moves the iris in drawing units.
-pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2) {
+/// `scene` is what the eye looks at. It mirrors in the lens.
+pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2, scene: Option<&Canvas>) {
     let upper = between(shape.upper, shape.upper_closed, open);
     let lower = between(shape.lower, shape.lower_closed, open);
     let unit = pen.unit();
@@ -107,6 +109,23 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2
         let pupil = disc(pen, v2(0.0, -size.y * 0.04), v2(0.42, 0.45));
         pen.canvas.fill(&pupil.softened(1.2 * unit).inside(&ball), tone.pupil, 0.6);
         pen.canvas.fill(&pupil, tone.pupil, 1.0);
+
+        if let Some(scene) = scene {
+            let lens = disc(pen, v2(0.0, 0.0), v2(0.88, 0.91));
+            let middle = pen.put(center);
+            let mut light = Canvas::like(pen.canvas);
+            light.fill_with(&lens.softened(1.0 * unit).inside(&ball), |x, y| {
+                let d = v2((x - middle.x) / (size.x * unit), (y - middle.y) / (size.y * unit));
+                let bulge = 0.36 + 0.16 * d.dot(d);
+                let (u, v) = ((0.5 - d.x * bulge) * scene.width as f32, (0.5 + d.y * bulge) * scene.height as f32);
+                let p = scene.sample(u, v);
+                (v3(p[0], p[1], p[2]) * smoothstep(1.05, 0.55, d.length()), 1.0)
+            });
+            pen.canvas.adjust(|x, y, p| {
+                let l = light.pixels[y as usize * light.width + x as usize];
+                [p[0] + l[0], p[1] + l[1], p[2] + l[2], p[3]]
+            });
+        }
 
         let height = (bottom - top).length();
         let lowered = pen.mask_of(Path::polygon(opening.iter().map(|p| *p + v2(0.0, height * 0.24)).collect()));

@@ -8,19 +8,21 @@ use genga::math::{Affine, V2, V3, rgb, smoothstep, v2};
 use genga::pen::Pen;
 use genga::raster::{Mask, Nib};
 
-#[derive(Clone, Copy, Debug)]
-pub struct Pose {
+#[derive(Clone, Copy)]
+pub struct Pose<'a> {
     /// 0 is closed, 1 is the normal gaze.
     pub open: f32,
     pub gaze: V2,
     /// 0 is closed, 1 is an open vowel.
     pub mouth: f32,
     pub wind: Wind,
+    /// What the character sees. It mirrors in the eyes.
+    pub scene: Option<&'a Canvas>,
 }
 
-impl Default for Pose {
-    fn default() -> Pose {
-        Pose { open: 1.0, gaze: v2(-7.0, -1.0), mouth: 0.0, wind: Wind::STILL }
+impl Default for Pose<'_> {
+    fn default() -> Self {
+        Pose { open: 1.0, gaze: v2(-7.0, -1.0), mouth: 0.0, wind: Wind::STILL, scene: None }
     }
 }
 
@@ -176,8 +178,8 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     draw_nose(&mut pen.moved(Affine::translate(1.0, -11.0)), colors, &skin);
     draw_mouth(&mut pen.moved(Affine::translate(0.0, -17.0)), colors, pose.mouth);
 
-    eye::draw(pen, &FAR_EYE, &colors.eye, pose.open, v2(pose.gaze.x * 0.75, pose.gaze.y));
-    eye::draw(pen, &NEAR_EYE, &colors.eye, pose.open, pose.gaze);
+    eye::draw(pen, &FAR_EYE, &colors.eye, pose.open, v2(pose.gaze.x * 0.75, pose.gaze.y), pose.scene);
+    eye::draw(pen, &NEAR_EYE, &colors.eye, pose.open, pose.gaze, pose.scene);
 
     let brow = rgb(0x8d5c44);
     pen.fill("31,-48! 44,-56 64,-62 88,-65 114,-59 139,-42! 113,-54 88,-59 62,-55 34,-42!", brow);

@@ -8,8 +8,8 @@ use genga::math::{V2, V3, rgb, saturate, smoothstep, v2, v3};
 use genga::pen::Pen;
 use genga::raster::{Mask, Nib};
 
-#[derive(Clone, Copy, Debug)]
-pub struct Pose {
+#[derive(Clone, Copy)]
+pub struct Pose<'a> {
     /// 0 is closed, 1 is the normal gaze.
     pub open: f32,
     pub gaze: V2,
@@ -18,11 +18,13 @@ pub struct Pose {
     /// 0 is calm, 1 is a thin smile.
     pub smile: f32,
     pub wind: Wind,
+    /// What the character sees. It mirrors in the eyes.
+    pub scene: Option<&'a Canvas>,
 }
 
-impl Default for Pose {
-    fn default() -> Pose {
-        Pose { open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.0, wind: Wind::STILL }
+impl Default for Pose<'_> {
+    fn default() -> Self {
+        Pose { open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.0, wind: Wind::STILL, scene: None }
     }
 }
 
@@ -100,7 +102,7 @@ const NEAR_EYE: EyeShape = EyeShape {
     wing: v2(11.0, -3.0),
     spikes: &[],
     glint: v2(-0.36, -0.10),
-    glint_size: v2(0.22, 0.20),
+    glint_size: v2(0.17, 0.16),
 };
 
 const FAR_EYE: EyeShape = EyeShape {
@@ -116,7 +118,7 @@ const FAR_EYE: EyeShape = EyeShape {
     wing: v2(-6.0, -2.0),
     spikes: &[],
     glint: v2(-0.36, -0.10),
-    glint_size: v2(0.25, 0.20),
+    glint_size: v2(0.20, 0.16),
 };
 
 const FACE: &str = "-60,-260 -104,-210 -122,-140 -130,-70 -121,-24 -120,0 -127,30 -124,72 -112,122 -101,166 -93,202 -76,244 -52,280 -30,297 14,299 42,284 92,240 138,190 170,134 184,80 196,20 226,-120 180,-250";
@@ -149,6 +151,10 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     soft(pen, "-126,84 -108,92 -92,130 -88,172 -100,184 -130,140", 7.0, colors.skin_edge, 0.6, &skin);
     soft(pen, "-40,-34 -60,-30 -96,-26 -112,-12 -96,-20 -60,-20 -42,2 -28,10", 3.5, colors.skin_edge, 0.8, &skin);
 
+    let half = colors.skin.lerp(colors.skin_edge, 0.42);
+    soft(pen, "-60,-230 -20,-200 14,-150 10,-80 -4,-60 -30,-90 -80,-110 -118,-120 -110,-180", 9.0, half, 0.55, &skin);
+    soft(pen, "40,60 70,66 80,84 50,122 20,164 6,176 14,140 26,100", 8.0, half, 0.7, &skin);
+    soft(pen, "-104,222 -60,232 -20,234 24,226 6,300 -60,300", 7.0, half, 0.6, &skin);
     draw_nose(pen, colors, &skin);
     draw_mouth(pen, colors, pose, &skin);
 
@@ -164,13 +170,13 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     near.ball_shade = near.ball_shade * 0.5;
     near.glow = rgb(0xff2e20);
     near.iris_low = rgb(0xa8241c);
-    eye::draw(pen, &FAR_EYE, &colors.eye, pose.open, v2(pose.gaze.x * 0.75, pose.gaze.y));
-    eye::draw(pen, &NEAR_EYE, &near, pose.open, pose.gaze);
+    eye::draw(pen, &FAR_EYE, &colors.eye, pose.open, v2(pose.gaze.x * 0.75, pose.gaze.y), pose.scene);
+    eye::draw(pen, &NEAR_EYE, &near, pose.open, pose.gaze, pose.scene);
     ink_all(pen, &["44,31 66,37 92,35", "36,24 46,32 58,38"], Nib::tapered(1.6), line);
     ink_all(pen, &["-54,28 -68,33 -86,31"], Nib::tapered(1.5), colors.skin_edge.lerp(line, 0.4));
 
-    pen.fill("15,-17! 30,-30 60,-42 100,-50 130,-44 153,-25! 128,-37 100,-41 62,-31 36,-18 21,-7!", colors.line);
-    pen.fill("-36,-18! -46,-29 -68,-41 -92,-46 -113,-39 -126,-25! -111,-32 -91,-37 -69,-31 -50,-18 -40,-8!", colors.line);
+    pen.fill("13,-14! 28,-25 60,-37 102,-47 134,-42 162,-22! 132,-34 102,-37 62,-25 38,-13 19,-3!", colors.line);
+    pen.fill("-35,-14! -46,-24 -68,-36 -92,-42 -114,-36 -129,-21! -112,-28 -91,-33 -69,-26 -51,-14 -40,-4!", colors.line);
     // The line between the brows.
     pen.ink("6,-44 1,-30 3,-16", Nib::tapered(1.8), line);
     pen.ink("-24,-40 -21,-30 -24,-20", Nib::tapered(1.4), line);
@@ -294,8 +300,16 @@ fn draw_back_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
 }
 
 fn draw_front_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
-    const CAP: &str = "-70,-250 -56,-292 0,-330 80,-348 180,-340 250,-276 298,-196 304,-110 284,-40 250,-10 214,-32 196,-52 186,-110 160,-190 110,-250 20,-262";
+    const CAP: &str = "-70,-250 -56,-292 -4,-334 60,-362 140,-366 220,-330 268,-268 298,-196 304,-110 284,-40 250,-10 214,-32 196,-52 186,-110 160,-190 110,-250 20,-262";
     pen.fill(CAP, colors.hair.root);
+    // The crown lies behind the parting and closes the shape of the skull.
+    let crown: [Guide; 4] = [
+        (24.0, "100,-322 30,-364 -50,-346 -112,-280 -146,-190", 3, 1.3),
+        (26.0, "104,-324 60,-372 0,-362 -70,-322 -120,-250", 3, 1.3),
+        (26.0, "104,-324 150,-376 220,-346 276,-270 304,-170", 3, 1.3),
+        (24.0, "104,-322 130,-366 180,-356 240,-300 280,-220", 3, 1.3),
+    ];
+    draw_locks(pen, &grown(&crown, 0.7, 0.42, wind, 100), &look(colors, 12));
     let side: [Guide; 7] = [
         (28.0, "104,-324 196,-336 278,-262 308,-156 300,-50 264,50", 3, 1.3),
         (8.0, "112,-312 200,-296 268,-216 286,-110 264,-6 226,64", 1, 1.3),
@@ -320,7 +334,7 @@ fn draw_front_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
         (3.0, "104,-324 30,-366 -60,-350 -140,-280 -190,-190", 1, 1.0),
     ];
     draw_locks(pen, &grown(&fringe, 0.5, 0.4, wind, 300), &look(colors, 9));
-    let courses = ["60,-330 120,-352 200,-342 262,-300", "-40,-310 -110,-272 -156,-200 -172,-120", "280,-200 326,-130 330,-50 316,20"];
+    let courses = ["60,-352 120,-384 200,-368 262,-312", "-40,-310 -110,-272 -156,-200 -172,-120", "280,-200 326,-130 330,-50 316,20"];
     strays(pen, &courses, 0.9, colors.hair.strand, wind, 800);
 }
 
@@ -333,7 +347,7 @@ pub fn light_in_the_dark(cel: &mut Canvas, scale: f32, window_side: f32, window:
         (v2(3.0 * window_side, -2.0), 0.7, window, 0.7, window_side),
         (v2(12.0 * window_side, -4.0), 6.0, window, 0.25, window_side),
         (v2(-5.0 * window_side, -2.0), 0.9, back, 1.1, -window_side),
-        (v2(-26.0 * window_side, -6.0), 10.0, back, 0.55, -window_side),
+        (v2(-15.0 * window_side, -4.0), 2.2, back, 0.42, -window_side),
     ];
     for (toward, blur, color, strength, side) in lights {
         let rim = cel.rim(toward * scale).softened(blur * scale);

@@ -12,6 +12,8 @@ pub struct Pen<'a> {
     /// Number of the current drawing. Lines move slightly between drawings, as they do when drawn by hand.
     pub drawing: i32,
     pub wobble: f32,
+    /// Thickness of all lines compared with the drawing. Close shots use thinner lines, as if drawn on a larger sheet.
+    pub weight: f32,
 }
 
 pub fn unbent(p: V2) -> V2 {
@@ -20,11 +22,11 @@ pub fn unbent(p: V2) -> V2 {
 
 impl<'a> Pen<'a> {
     pub fn new(canvas: &'a mut Canvas, place: Affine, drawing: i32) -> Pen<'a> {
-        Pen { canvas, place, bend: &unbent, flipped: false, drawing, wobble: 0.5 }
+        Pen { canvas, place, bend: &unbent, flipped: false, drawing, wobble: 0.5, weight: 1.0 }
     }
 
     pub fn with_bend<'b>(&'b mut self, bend: &'b dyn Fn(V2) -> V2) -> Pen<'b> {
-        Pen { canvas: self.canvas, place: self.place, bend, flipped: self.flipped, drawing: self.drawing, wobble: self.wobble }
+        Pen { canvas: self.canvas, place: self.place, bend, flipped: self.flipped, drawing: self.drawing, wobble: self.wobble, weight: self.weight }
     }
 
     pub fn moved<'b>(&'b mut self, first: Affine) -> Pen<'b> {
@@ -35,6 +37,7 @@ impl<'a> Pen<'a> {
             flipped: self.flipped,
             drawing: self.drawing,
             wobble: self.wobble,
+            weight: self.weight,
         }
     }
 
@@ -73,7 +76,7 @@ impl<'a> Pen<'a> {
     }
 
     fn sized(&self, nib: Nib) -> Nib {
-        Nib { width: nib.width * self.place.mean_scale(), ..nib }
+        Nib { width: nib.width * self.place.mean_scale() * self.weight, ..nib }
     }
 
     pub fn stroke_mask(&self, specification: &str, nib: Nib) -> Mask {

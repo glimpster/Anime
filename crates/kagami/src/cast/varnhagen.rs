@@ -2,23 +2,26 @@
 
 use super::brush::{Hatching, hatch, ink_all, shade, soft, strays};
 use super::eye::{self, EyeShape, EyeTone};
-use genga::hair::{HairLook, HairTone, Lock, Wind, draw_locks, on_new_cel};
+use genga::canvas::Canvas;
+use genga::hair::{HairLook, HairTone, Lock, Wind, comb, draw_locks, on_new_cel};
 use genga::math::{V2, V3, hash, rgb, smoothstep, v2};
 use genga::pen::Pen;
-use genga::raster::{Mask, Nib, Path};
+use genga::raster::{Mask, Nib, Path, curve};
 
-#[derive(Clone, Copy, Debug)]
-pub struct Pose {
+#[derive(Clone, Copy)]
+pub struct Pose<'a> {
     /// 0 is closed, 1 is the normal gaze.
     pub open: f32,
     pub gaze: V2,
     /// 0 is closed, 1 is an open vowel.
     pub mouth: f32,
+    /// What the character sees. It mirrors in the eyes.
+    pub scene: Option<&'a Canvas>,
 }
 
-impl Default for Pose {
-    fn default() -> Pose {
-        Pose { open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0 }
+impl Default for Pose<'_> {
+    fn default() -> Self {
+        Pose { open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0, scene: None }
     }
 }
 
@@ -158,8 +161,8 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
 
     let mut near = colors.eye;
     near.ball = near.ball.lerp(near.ball_shade, 0.35);
-    eye::draw(pen, &FAR_EYE, &colors.eye, pose.open, v2(pose.gaze.x * 0.75, pose.gaze.y));
-    eye::draw(pen, &NEAR_EYE, &near, pose.open, pose.gaze);
+    eye::draw(pen, &FAR_EYE, &colors.eye, pose.open, v2(pose.gaze.x * 0.75, pose.gaze.y), pose.scene);
+    eye::draw(pen, &NEAR_EYE, &near, pose.open, pose.gaze, pose.scene);
     // Loose skin that hangs over the outer corner of the eye.
     pen.ink("78,-20 104,-13 122,2 130,16", Nib::new(2.4, 0.4, 0.3), line);
     pen.ink("-84,-19 -100,-10 -110,4", Nib::new(2.0, 0.4, 0.3), line);
@@ -353,7 +356,9 @@ fn shine(p: V2) -> f32 {
 
 fn draw_hair(pen: &mut Pen, colors: &Colors) {
     const CAP: &str = "-106,-176! -112,-210 -76,-262 0,-298 96,-308 190,-284 264,-212 296,-110 290,-10 264,70 236,110 226,60 222,-20 212,-52 198,-50 190,0! 184,-30 186,-90 170,-150 146,-196 110,-226 60,-236 0,-230 -60,-214!";
-    pen.fill(CAP, colors.hair.root);
+    // The hair begins thinly, so the skin shines through along the forehead.
+    let cap = pen.mask(CAP);
+    pen.canvas.fill(&cap.softened(5.0 * pen.unit()).inside(&cap), colors.hair.root, 1.0);
     // Combed straight back from the forehead, thin enough to see the comb's tracks.
     let guides = [
         (9.0, "186,34 192,-10 206,-40 228,-46 244,-10"),
@@ -372,11 +377,13 @@ fn draw_hair(pen: &mut Pen, colors: &Colors) {
     let look = HairLook { tone: colors.hair, light: v2(-0.9, -0.42), shine: &shine, strands: 0.24, line_width: 1.25, shade: 0.5, seed: 14 };
     let mut locks = Vec::new();
     for (i, (width, spine)) in guides.iter().enumerate() {
-        let lock = Lock::new(*width, 0.05, 0.42, spine).lifted(0.5);
+        let lock = Lock::new(*width, 0.05, 0.42, spine).lifted(0.35);
         locks.push(lock.clone());
         locks.extend(lock.split(4, 1.1, 60 + i as i32));
     }
     draw_locks(pen, &locks, &look);
+    let courses: Vec<Vec<V2>> = guides.iter().map(|(_, spine)| curve(spine)).collect();
+    comb(pen, &courses, 520, &Wind::STILL, &HairLook { line_width: 1.5, ..look });
     pen.ink("-104,-176! -112,-210 -76,-262 0,-298 96,-308 190,-284 264,-212 296,-110 290,-10 264,70 236,110", Nib::new(2.2, 0.2, 0.2), colors.hair.line);
     let courses = [
         "-60,-190 -66,-230 -30,-286 40,-316 120,-320",

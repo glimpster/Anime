@@ -216,7 +216,7 @@ impl Lock {
             let from = pick(2) * 0.6;
             let to = lerp(from + 0.2, 1.0, pick(3));
             let line: Vec<V2> = self.line(from, to, |t| side + 0.06 * (t * 7.0 + pick(4) * 6.0).sin()).iter().map(|p| pen.put(*p)).collect();
-            let nib = Nib::new(look.line_width * unit * lerp(0.35, 0.95, pick(5)), 0.4, 0.5);
+            let nib = Nib::new(look.line_width * unit * pen.weight * lerp(0.35, 0.95, pick(5)), 0.4, 0.5);
             let strand = pen.canvas.mask(&stroke(&line, nib)).inside(&mask);
             let light = pick(6) > 0.72;
             pen.canvas.fill(&strand, if light { tone.shine } else { tone.strand }, if light { 0.35 } else { 0.8 });
@@ -243,7 +243,7 @@ impl Lock {
             let weight = if side == away { 1.25 } else { 0.8 };
             let from = lerp(0.04, 0.3, random(7 + side as i32));
             let line: Vec<V2> = self.line(from, 1.0, |_| side).iter().map(|p| pen.put(*p)).collect();
-            pen.canvas.ink(&line, Nib::new(look.line_width * unit * weight, 0.5, 0.12), tone.line, 1.0);
+            pen.canvas.ink(&line, Nib::new(look.line_width * unit * pen.weight * weight, 0.5, 0.12), tone.line, 1.0);
         }
     }
 }
@@ -255,9 +255,47 @@ pub fn draw_locks(pen: &mut Pen, locks: &[Lock], look: &HairLook) {
     }
 }
 
+/// Many single hairs that follow the guides and fill the space between them, like hair after a comb.
+pub fn comb(pen: &mut Pen, guides: &[Vec<V2>], count: i32, wind: &Wind, look: &HairLook) {
+    let on = |line: &[V2], t: f32| {
+        let place = saturate(t) * (line.len() - 1) as f32;
+        let i = (place as usize).min(line.len() - 2);
+        line[i].lerp(line[i + 1], place - i as f32)
+    };
+    let tone = &look.tone;
+    for i in 0..count {
+        let random = |k: i32| hash(i, k, look.seed + 500);
+        let place = random(1) * (guides.len() - 1) as f32;
+        let row = (place as usize).min(guides.len() - 2);
+        let share = place - row as f32;
+        let from = (random(2) * 1.4 - 0.5).max(0.0) * 0.8;
+        let to = lerp(from + 0.25, 1.0, random(3));
+        let sway = (random(4) - 0.5) * 9.0;
+        let line: Vec<V2> = (0..=26)
+            .map(|k| {
+                let t = lerp(from, to, k as f32 / 26.0);
+                let p = on(&guides[row], t).lerp(on(&guides[row + 1], t), share);
+                wind.moved(p + v2(0.2, 1.0) * (sway * t * t), t, 240.0, random(9) * 2.6)
+            })
+            .collect();
+        let color = match (random(5) * 10.0) as i32 {
+            0..=2 => tone.shade,
+            3..=4 => tone.strand,
+            5..=6 => tone.root,
+            _ => tone.tip,
+        };
+        pen.ink_points(&line, Nib::new(look.line_width * lerp(0.5, 1.7, random(6)), 0.15, 0.5), color);
+        let limit = lerp(0.35, 1.1, random(7));
+        let bright: Vec<V2> = line.iter().copied().filter(|p| (look.shine)(*p) > limit).collect();
+        if bright.len() > 2 {
+            pen.ink_points(&bright, Nib::new(look.line_width * lerp(0.9, 2.2, random(8)), 0.4, 0.4), tone.shine);
+        }
+    }
+}
+
 /// A new empty cel that `draw` paints with a pen placed like `pen`.
 pub fn on_new_cel(pen: &Pen, draw: impl FnOnce(&mut Pen)) -> Canvas {
     let mut cel = Canvas::like(pen.canvas);
-    draw(&mut Pen { canvas: &mut cel, place: pen.place, bend: pen.bend, flipped: pen.flipped, drawing: pen.drawing, wobble: pen.wobble });
+    draw(&mut Pen { canvas: &mut cel, place: pen.place, bend: pen.bend, flipped: pen.flipped, drawing: pen.drawing, wobble: pen.wobble, weight: pen.weight });
     cel
 }
