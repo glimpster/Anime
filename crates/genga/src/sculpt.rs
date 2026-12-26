@@ -92,6 +92,17 @@ impl Course {
         Course(values)
     }
 
+    /// The same course without its small bumps.
+    fn calmed(&self) -> Course {
+        const REACH: usize = 16;
+        let mean = |i: usize| {
+            // Near the ends the reach shrinks, so that the course keeps its first and last value.
+            let reach = REACH.min(i).min(LEVELS - i);
+            self.0[i - reach..=i + reach].iter().sum::<f32>() / (2 * reach + 1) as f32
+        };
+        Course((0..=LEVELS).map(mean).collect())
+    }
+
     fn at(&self, share: f32) -> f32 {
         let place = saturate(share) * LEVELS as f32;
         let i = (place as usize).min(LEVELS - 1);
@@ -125,6 +136,8 @@ pub struct Sculpt {
     bottom: f32,
     width: Course,
     front: Course,
+    /// The front without lips and other small forms, as the light meets it.
+    lit_front: Course,
     back: Course,
     middle: Course,
     square: Course,
@@ -139,6 +152,7 @@ impl Sculpt {
         let (top, bottom) = (line[0].y, line[line.len() - 1].y);
         let course = |specification: &str| Course::new(specification, top, bottom);
         let (width, front, middle) = (course(plan.width), course(plan.front), course(plan.middle));
+        let lit_front = front.calmed();
         let square = match plan.round {
             Round::Square(specification) => course(specification),
             Round::Quarter(specification) => {
@@ -148,7 +162,7 @@ impl Sculpt {
                 let level = |i: usize| {
                     let share = i as f32 / LEVELS as f32;
                     let deep = middle.at(share);
-                    squareness(width.at(share), front.at(share) - deep, edge.at(share) + bridge - deep * QUARTER.sin())
+                    squareness(width.at(share), lit_front.at(share) - deep, edge.at(share) + bridge - deep * QUARTER.sin())
                 };
                 Course((0..=LEVELS).map(level).collect())
             }
@@ -157,6 +171,7 @@ impl Sculpt {
             top,
             bottom,
             width,
+            lit_front,
             front,
             back: course(plan.back),
             middle,
@@ -245,17 +260,22 @@ impl Sculpt {
 
     /// The head without nose, lips and hollows.
     fn smooth_surface(&self, around: f32, share: f32) -> V3 {
+        // Lips and chin stand out only near the middle line. The cheeks beside them stay smooth.
+        let bumps = smoothstep(0.62, 0.22, around.abs());
+        if bumps == 0.0 { self.section(around, share, &self.lit_front) } else { self.section(around, share, &self.lit_front).lerp(self.section(around, share, &self.front), bumps) }
+    }
+
+    fn section(&self, around: f32, share: f32, front: &Course) -> V3 {
         let (s, c) = around.sin_cos();
         let middle = self.middle.at(share);
-        let (depth, power) = if c > 0.0 { (self.front.at(share) - middle, self.square.at(share)) } else { (middle - self.back.at(share), BACK) };
+        let (depth, power) = if c > 0.0 { (front.at(share) - middle, self.square.at(share)) } else { (middle - self.back.at(share), BACK) };
         let width = self.width.at(share).max(1e-3);
         let reach = ((s.abs() / width).powf(power) + (c.abs() / depth.max(1e-3)).powf(power)).powf(-1.0 / power);
         v3(s * reach, self.level(share), middle + c * reach)
     }
 
-    /// The head without its nose, with the chosen hills.
-    fn with_hills(&self, around: f32, height: f32, chosen: impl Fn(&Hill) -> bool) -> V3 {
-        let p = self.smooth_surface(around, height);
+    /// Adds the chosen hills to a point of the head.
+    fn with_hills(&self, p: V3, around: f32, height: f32, chosen: impl Fn(&Hill) -> bool) -> V3 {
         let p = p + v3(0.0, (p.z + 60.0) * self.slant, 0.0);
         let forward = around.cos();
         if forward < -0.35 {
@@ -271,8 +291,7 @@ impl Sculpt {
             })
             .sum();
         let outward = v3(p.x, 0.0, (p.z - self.middle.at(height)).max(0.0)).normalized();
-        let front = smoothstep(-0.35, 0.1, forward);
-        p + outward * (hills * front)
+        p + outward * (hills * smoothstep(-0.35, 0.1, forward))
     }
 
     fn nose_at(&self, p: V2) -> f32 {
@@ -326,11 +345,11 @@ const BACK: f32 = 2.05;
 
 impl Form for Sculpt {
     fn surface(&self, around: f32, height: f32) -> V3 {
-        let p = self.with_hills(around, height, |_| true);
+        let p = self.with_hills(self.smooth_surface(around, height), around, height, |_| true);
         p + v3(0.0, 0.0, self.nose_at(v2(p.x, p.y)) * smoothstep(-0.35, 0.1, around.cos()))
     }
 
     fn lit_surface(&self, around: f32, height: f32) -> V3 {
-        self.with_hills(around, height, |hill| hill.shaded)
+        self.with_hills(self.section(around, height, &self.lit_front), around, height, |hill| hill.shaded)
     }
 }

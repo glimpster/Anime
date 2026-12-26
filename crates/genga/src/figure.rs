@@ -403,7 +403,6 @@ fn draw_unlit(pen: &mut Pen, person: &Person, acting: &Acting, light: &Light) {
     let mut front_eyes = Vec::new();
     let front = on_new_cel(pen, |pen| {
         pen.canvas.fill(&scalp, dimmed(&person.hair_tone, 0.85).root, 1.0);
-        contour(pen, &scalp, 1.8, toward, person.hair_tone.line);
         hair.draw(pen, &look, false);
     });
     let fall = v2(-toward.x, -toward.y).normalized() * lerp(9.0, 17.0, 1.0 - toward.z.max(0.0));
@@ -624,8 +623,11 @@ fn draw_face(pen: &mut Pen, person: &Person, acting: &Acting, head: &Sculpt, rel
             pen.canvas.fill(&area.outside(dark), tone.shade, 1.0);
         }
     }
-    // In profile the edge of the flat front of the face is no fold.
-    pen.canvas.fill(&relief.folds(HEAD, 2.2 * pen.weight), tone.line, smoothstep(1.35, 1.10, stance.turn.abs()));
+    // The nose hides a part of the face only between the three-quarter view and the profile.
+    let folded = smoothstep(0.72, 0.90, stance.turn.abs()) * smoothstep(1.35, 1.10, stance.turn.abs());
+    if folded > 0.0 {
+        pen.canvas.fill(&relief.folds(HEAD, 2.2 * pen.weight), tone.line, folded);
+    }
     {
         let mut pen = pen.with_bend(&chart);
         for mark in person.marks.iter().filter(|mark| curve(mark).iter().all(|p| faces_us(*p))) {
@@ -706,25 +708,30 @@ fn draw_nose(pen: &mut Pen, person: &Person, nose: &Nose, stance: &Stance, skin:
         pen.canvas.fill(&shape.softened(1.4 * unit).inside(skin), tone.edge, 0.5);
         pen.canvas.fill(&shape, tone.shade, 1.0);
     }
-    if nostrils > 0.0 {
+    // The line of the ridge appears as the head turns. In profile the outline takes its place.
+    let shown = smoothstep(0.12, 0.42, stance.turn.abs()) * smoothstep(0.95, 0.80, stance.turn.abs());
+    // A turned nose with a wedge of shadow needs no nostrils.
+    if nostrils > 0.0 && (breadth == 0.0 || shown < 0.5) {
         for side in [-1.0, 1.0] {
             if side * stance.turn < -0.18 {
                 continue;
             }
-            let line = [v2(side * wide * 0.30, base - 2.0), v2(side * wide * 0.62, base - 5.0), v2(side * wide * 0.98, base - 2.5)];
+            // Beside a drawn ridge only the outer end of the nostril shows.
+            let inner = lerp(0.30, 0.58, smoothstep(0.20, 0.40, side * stance.turn));
+            let line = [v2(side * wide * inner, base - 2.0), v2(side * wide * (inner + 1.0) * 0.5, base - 5.0), v2(side * wide * 1.02, base - 2.0)];
             pen.ink_points(&smooth_curve(&line), Nib::tapered(nostrils), tone.line.lerp(tone.shade, 0.2));
         }
     }
-    // The line of the ridge appears as the head turns. In profile the outline takes its place.
-    let shown = smoothstep(0.12, 0.42, stance.turn.abs()) * smoothstep(1.35, 1.10, stance.turn.abs());
     if shown > 0.0 {
         let top = lerp(root, tip, ridge);
         let mut line: Vec<V2> = (0..=18).map(|k| v2(0.0, lerp(top, base - 1.0, k as f32 / 18.0))).collect();
         line.push(v2(near * wide * 0.30, base));
         pen.ink_points(&line, Nib::new(2.3 * shown, 0.75, 0.30), tone.line);
     }
-    let gleam = pen.mask_of(Path::ellipse(v2(-dark * 2.0, tip - 4.0), 2.0, 3.2)).softened(0.8 * unit).inside(skin);
-    pen.canvas.fill(&gleam, V3::splat(1.0), 0.55);
+    if shown < 0.3 {
+        let gleam = pen.mask_of(Path::ellipse(v2(-dark * 2.5, tip - 4.0), 1.8, 3.0)).softened(0.6 * unit).inside(skin);
+        pen.canvas.fill(&gleam, V3::splat(1.0), 0.4);
+    }
 }
 
 fn draw_glasses(pen: &mut Pen, glasses: &Glasses, eye_at: V2, head: &Sculpt, stance: &Stance) {
@@ -774,10 +781,10 @@ fn draw_mouth(pen: &mut Pen, person: &Person, acting: &Acting) {
     let low = acting.mouth * 25.0;
     let corner = y - acting.smile * 6.5 + low * 0.10;
     // The line between the lips dips under the middle of the upper lip. A smile pulls it tight.
-    let dip = lerp(1.5, 0.3, joy) + 1.5 * joy;
+    let dip = lerp(1.1, 0.2, joy) + 1.5 * joy;
     let line = |lift: f32| {
         let at = |x: f32, down: f32| v2(half * x, y + down - lift);
-        smooth_curve(&[v2(-half, corner), at(-0.55, 0.9 * joy - 0.3), at(-0.20, -0.5 + joy), at(0.0, dip), at(0.20, -0.5 + joy), at(0.55, 0.9 * joy - 0.3), v2(half, corner)])
+        smooth_curve(&[v2(-half, corner), at(-0.55, 0.9 * joy - 0.3), at(-0.24, -0.3 + joy), at(0.0, dip), at(0.24, -0.3 + joy), at(0.55, 0.9 * joy - 0.3), v2(half, corner)])
     };
     let floor = |reach: f32| smooth_curve(&[v2(half * 0.94, corner + 0.5), v2(half * 0.62, y + reach * 0.80), v2(0.0, y + reach), v2(-half * 0.62, y + reach * 0.80), v2(-half * 0.94, corner + 0.5)]);
 
@@ -789,10 +796,10 @@ fn draw_mouth(pen: &mut Pen, person: &Person, acting: &Acting) {
         v2(-half * 0.92, corner - 0.4),
     ]);
     let lip = pen.mask_of(Path::polygon(line(0.0).into_iter().chain(bow).collect()));
-    pen.canvas.fill(&lip.softened(0.5 * unit), tone.lip, 0.85 * tint);
+    pen.canvas.fill(&lip.softened(0.3 * unit), tone.lip, 0.95 * tint);
     let under = smooth_curve(&[v2(-half * 0.80, y + low), v2(-half * 0.42, y + low + lower * 0.86), v2(0.0, y + low + lower), v2(half * 0.42, y + low + lower * 0.86), v2(half * 0.80, y + low)]);
     let under = pen.mask_of(Path::polygon(under));
-    pen.canvas.fill(&under.softened(1.2 * unit), tone.lip, 0.62 * tint);
+    pen.canvas.fill(&under.softened(lerp(1.4, 0.3, tint) * unit), tone.lip, 0.75 * tint);
 
     if acting.mouth > 0.02 {
         let inside = pen.mask_of(Path::polygon(line(0.0).into_iter().chain(floor(low)).collect()));

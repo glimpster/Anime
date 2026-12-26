@@ -40,6 +40,9 @@ pub fn model(name: &str, output: &Path, zoom: Option<[f32; 3]>) -> Result<()> {
         }
         "aoi" => portrait(&mut canvas, &studies::aoi(), zoom.unwrap_or([25.0, 2.0, 1.5])),
         "ren" => portrait(&mut canvas, &studies::ren(), zoom.unwrap_or([25.0, 2.0, 1.5])),
+        "shiori" => portrait(&mut canvas, &studies::shiori(), zoom.unwrap_or([25.0, 2.0, 1.5])),
+        "genzo" => portrait(&mut canvas, &studies::genzo(), zoom.unwrap_or([25.0, 2.0, 1.5])),
+        "elders" => studies(&mut canvas, &[studies::shiori(), studies::genzo()]),
         "studies" => studies(&mut canvas, &[studies::aoi(), studies::ren()]),
         "lena" => portrait(&mut canvas, &people::lena(), zoom.unwrap_or([25.0, 2.0, 1.5])),
         "lena-sides" => turnaround(&mut canvas, &people::lena()),
@@ -97,7 +100,10 @@ fn portrait(canvas: &mut Canvas, person: &Person, view: [f32; 3]) {
     let head = Stance { turn: turn.to_radians(), nod: nod.to_radians(), tilt: -0.05, pivot: NAPE };
     let chest = Stance { turn: turn.to_radians() * 0.4 - 0.15, nod: 0.0, tilt: 0.0, pivot: SPINE };
     let acting = Acting { head, chest, open: 0.9, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.2, brows: v2(0.0, 0.0), wind: Wind::STILL, scene: None };
-    figure::draw(&mut Pen::new(canvas, place, 0), person, &acting, &Light::STUDIO);
+    let mut pen = Pen::new(canvas, place, 0);
+    // Close shots are drawn on larger paper with the same pencil.
+    pen.weight = (1.7 / scale).clamp(0.6, 1.0);
+    figure::draw(&mut pen, person, &acting, &Light::STUDIO);
 }
 
 /// Writes one picture of a shot, to check it without rendering the film.

@@ -129,12 +129,14 @@ pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward
                 let random = |k: i32| (hash(seed, k, 17) - 0.5) * tuft.loose;
                 let share = if tuft.count > 1 { saturate((i as f32 + random(1) * 0.7) / (tuft.count - 1) as f32) } else { 0.5 };
                 let end = 1.0 - (random(2) + 0.5 * tuft.loose) * 0.22;
+                // Locks do not begin in a straight row.
+                let begin = hash(seed, 11, 17) * tuft.loose * 0.09;
                 let bow = random(3) * 16.0;
                 let mut spine = Vec::with_capacity(STEPS + 1);
                 let mut outward = Vec::with_capacity(STEPS + 1);
                 let mut ring = Vec::with_capacity(STEPS + 1);
                 for k in 0..=STEPS {
-                    let t = k as f32 / STEPS as f32 * end;
+                    let t = lerp(begin, end, k as f32 / STEPS as f32);
                     let place = t * STEPS as f32;
                     let row = (place as usize).min(STEPS - 1);
                     let on = |line: &[V3]| line[row].lerp(line[row + 1], place - row as f32);

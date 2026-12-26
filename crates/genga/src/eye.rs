@@ -169,7 +169,7 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, glance: Glance) {
         }
 
         let height = (bottom - top).length();
-        let lowered = pen.mask_of(Path::polygon(opening.iter().map(|p| *p + v2(0.0, height * 0.24)).collect()));
+        let lowered = pen.mask_of(Path::polygon(opening.iter().map(|p| *p + v2(0.0, height * 0.28)).collect()));
         let shadow = ball.clone().outside(&lowered);
         pen.canvas.multiply(&shadow.softened(0.9 * unit).inside(&ball), tone.ball_shade.lerp(tone.iris_top, 0.35), 0.75);
 
