@@ -147,10 +147,10 @@ fn light_hair(cel: &mut Canvas, pen: &Pen, colors: &Colors) {
 
 fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     let unit = pen.unit();
-    draw_ear(&mut pen.moved(Affine::translate(-9.0, 0.0)), colors);
     let skin = pen.fill(FACE, colors.skin);
     let warm = pen.gradient(v2(-140.0, 0.0), v2(200.0, 60.0), rgb(0xffe6c2), rgb(0xf0b8a2));
     pen.canvas.fill(&skin, warm, 0.85);
+    draw_ear(&mut pen.moved(Affine::translate(-9.0, 0.0)), colors);
     shade(
         pen,
         "250,-200 150,-190 158,-120 150,-66 160,-14 150,34 126,72 116,106 100,142 72,176 42,200 16,220 4,260 120,280 300,100",

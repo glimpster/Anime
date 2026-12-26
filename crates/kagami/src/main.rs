@@ -3,6 +3,7 @@ mod cast;
 mod city;
 mod sheet;
 mod shot;
+mod weather;
 
 use std::io::{Error, Result};
 use std::path::Path;

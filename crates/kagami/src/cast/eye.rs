@@ -117,8 +117,9 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, open: f32, gaze: V2
         pen.canvas.fill(&glint, tone.glint, 1.0);
         let small = disc(pen, v2(-size.x * shape.glint.x * 0.9, size.y * 0.42), shape.glint_size * 0.45);
         pen.canvas.fill(&small, tone.glint, 0.9);
-        let wet = [v2(center.x - size.x * 0.9, pick(&lower, 0.4).y - 2.6), v2(center.x, pick(&lower, 0.5).y - 2.4), v2(center.x + size.x * 0.9, pick(&lower, 0.65).y - 2.8)];
-        let wet = pen.canvas.mask(&genga::raster::stroke(&smooth_curve(&wet).iter().map(|p| pen.put(*p)).collect::<Vec<_>>(), Nib::tapered(1.6 * unit)));
+        let wet: Vec<V2> =
+            lower.iter().filter(|p| (p.x - center.x).abs() < size.x * 0.95).map(|p| pen.put(*p - v2(0.0, 2.2))).collect();
+        let wet = pen.canvas.mask(&genga::raster::stroke(&wet, Nib::tapered(1.5 * unit)));
         pen.canvas.fill(&wet.inside(&ball), tone.glint, 0.55);
     }
 

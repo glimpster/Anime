@@ -4,7 +4,7 @@ use super::brush::{Guide, Hatching, grown, hatch, ink_all, shade, soft, strays};
 use super::eye::{self, EyeShape, EyeTone};
 use genga::canvas::Canvas;
 use genga::hair::{HairLook, HairTone, Wind, draw_locks, on_new_cel};
-use genga::math::{V2, V3, rgb, smoothstep, v2};
+use genga::math::{V2, V3, rgb, saturate, smoothstep, v2, v3};
 use genga::pen::Pen;
 use genga::raster::{Mask, Nib};
 
@@ -48,7 +48,7 @@ pub struct Colors {
 /// A dark room: cold light from the window in front of him, everything else sinks into blue black.
 pub fn night() -> Colors {
     Colors {
-        skin: rgb(0xe6e2e4),
+        skin: rgb(0xe4e8f2),
         skin_far: rgb(0xb9c3da),
         skin_shade: rgb(0x4d4f74),
         skin_deep: rgb(0x2b2c4a),
@@ -73,13 +73,13 @@ pub fn night() -> Colors {
         eye: EyeTone {
             ball: rgb(0xd5dbea),
             ball_shade: rgb(0x5a628a),
-            iris_top: rgb(0x120a10),
-            iris: rgb(0x3a1c20),
-            iris_low: rgb(0x9a4a3c),
+            iris_top: rgb(0x0c0a12),
+            iris: rgb(0x241a24),
+            iris_low: rgb(0x5a3a3e),
             ring: rgb(0x0a070c),
             pupil: rgb(0x030204),
             glint: rgb(0xf4f8ff),
-            glow: rgb(0xe0563c),
+            glow: rgb(0x9a4a48),
             lash: rgb(0x08070d),
             lash_soft: rgb(0x3a3450),
             crease: rgb(0x1c1828),
@@ -88,41 +88,41 @@ pub fn night() -> Colors {
 }
 
 const NEAR_EYE: EyeShape = EyeShape {
-    upper: "26,13 36,0 56,-12 82,-15 108,-9 130,4",
-    upper_closed: "28,15 42,20 62,24 86,24 110,18 130,7",
-    lower: "26,13 40,17 62,21 86,20 110,14 130,4",
-    lower_closed: "28,15 42,21 62,25 86,25 110,19 130,7",
-    crease: "36,-13 56,-23 84,-26 112,-18 136,-3",
-    crease_closed: "40,2 62,5 88,5 114,0 136,-4",
-    iris: v2(73.0, 0.0),
-    iris_size: v2(18.5, 20.5),
-    lash: [1.2, 5.5, 6.0],
-    wing: v2(10.0, -1.0),
-    spikes: &[(0.88, v2(15.0, -3.0))],
-    glint: v2(-0.38, -0.26),
-    glint_size: v2(0.24, 0.22),
+    upper: "25,15 38,2 60,-8 86,-11 112,-8 133,1",
+    upper_closed: "28,15 42,20 62,24 86,24 110,18 132,6",
+    lower: "25,15 40,19 62,21 86,19 110,12 133,1",
+    lower_closed: "28,15 42,21 62,25 86,25 110,19 132,6",
+    crease: "40,-13 60,-21 86,-24 114,-19 139,-7",
+    crease_closed: "42,2 62,5 88,5 114,0 137,-6",
+    iris: v2(72.0, 1.0),
+    iris_size: v2(19.0, 21.0),
+    lash: [1.4, 5.5, 6.5],
+    wing: v2(11.0, -3.0),
+    spikes: &[],
+    glint: v2(-0.36, -0.10),
+    glint_size: v2(0.22, 0.20),
 };
 
 const FAR_EYE: EyeShape = EyeShape {
-    upper: "-42,13 -49,0 -62,-11 -80,-14 -97,-7 -110,5",
-    upper_closed: "-42,15 -52,20 -66,24 -82,23 -98,17 -110,8",
-    lower: "-42,13 -52,17 -66,20 -82,19 -98,13 -110,5",
-    lower_closed: "-42,15 -52,21 -66,25 -82,24 -98,18 -110,8",
-    crease: "-46,-13 -62,-22 -82,-25 -102,-16 -115,-2",
-    crease_closed: "-50,2 -66,5 -84,4 -102,-1 -115,-4",
-    iris: v2(-80.0, 0.0),
-    iris_size: v2(14.5, 20.0),
-    lash: [1.2, 5.0, 5.5],
-    wing: v2(-6.0, -1.0),
+    upper: "-43,15 -51,3 -64,-7 -82,-10 -98,-6 -110,2",
+    upper_closed: "-43,15 -53,20 -67,24 -83,23 -98,17 -110,7",
+    lower: "-43,15 -53,18 -67,20 -83,18 -98,11 -110,2",
+    lower_closed: "-43,15 -53,21 -67,25 -83,24 -98,18 -110,7",
+    crease: "-51,-13 -65,-20 -84,-23 -102,-17 -116,-6",
+    crease_closed: "-51,2 -66,5 -84,4 -102,-1 -115,-5",
+    iris: v2(-80.0, 1.0),
+    iris_size: v2(15.0, 20.5),
+    lash: [1.4, 5.0, 6.0],
+    wing: v2(-6.0, -2.0),
     spikes: &[],
-    glint: v2(-0.38, -0.26),
-    glint_size: v2(0.26, 0.22),
+    glint: v2(-0.36, -0.10),
+    glint_size: v2(0.25, 0.20),
 };
 
-const FACE: &str = "-60,-260 -104,-210 -122,-140 -131,-68 -122,-22 -121,0 -127,34 -122,84 -108,142 -92,194 -68,250 -44,282 -18,297 10,297 38,285 90,244 138,194 170,138 184,80 196,20 226,-120 180,-250";
-const FACE_LINE: &str = "-122,-140 -131,-68 -122,-22 -121,0 -127,34 -122,84 -108,142 -92,194 -68,250 -44,282 -18,297 10,297 38,285 90,244 138,194 170,138 182,90";
+const FACE: &str = "-60,-260 -104,-210 -122,-140 -130,-70 -121,-24 -120,0 -127,30 -124,72 -112,122 -101,166 -93,202 -76,244 -52,280 -30,297 14,299 42,284 92,240 138,190 170,134 184,80 196,20 226,-120 180,-250";
+const FACE_LINE: &str = "-122,-140 -130,-70 -121,-24 -120,0 -127,30 -124,72 -112,122 -101,166 -93,202 -76,244 -52,280 -30,297 14,299 42,284 92,240 138,190 170,134 182,88";
 /// Everything that turns away from the window.
-const SHADOW: &str = "60,-300 28,-190 16,-110 10,-60 22,-34 30,-4 22,26 34,44 70,46 98,62 92,92 72,124 50,156 34,186 30,214 22,246 4,274 -4,310 200,320 300,-300";
+const SHADOW: &str = "60,-300 40,-200 22,-120 10,-60 24,-30 30,-4 20,24 30,42! 64,46 102,58! 96,84 70,122 42,160! 34,190 36,214 24,240 10,262 2,310 200,320 300,-300";
 
 pub fn draw(pen: &mut Pen, colors: &Colors, pose: &Pose) {
     draw_back_hair(pen, colors, &pose.wind);
@@ -137,20 +137,16 @@ pub fn draw(pen: &mut Pen, colors: &Colors, pose: &Pose) {
 
 fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     let line = colors.skin_line;
-    let ear = pen.fill("180,-10! 194,-34 214,-38 228,-18 226,16 216,48 204,76 190,92 180,70", colors.skin_shade);
-    pen.fill_inside("192,-12 208,-24 220,-12 216,18 202,44 194,66 186,44", colors.skin_deep, &ear);
-    pen.ink("184,-24 200,-38 218,-34 228,-14 226,16 216,48 204,76 190,92", Nib::new(2.4, 0.1, 0.3), line);
-    ink_all(pen, &["196,-18 210,-25 220,-12 214,18", "200,8 206,26 198,44"], Nib::tapered(1.7), line);
-
     let skin = pen.fill(FACE, colors.skin);
     let paint = pen.gradient(v2(-130.0, 40.0), v2(60.0, 60.0), colors.skin, colors.skin_far);
     pen.canvas.fill(&skin, paint, 1.0);
+    draw_ear(pen, colors);
     let shadow = shade(pen, SHADOW, colors.skin_shade, colors.skin_edge, &skin);
     soft(pen, "120,-260 90,-60 130,40 120,120 70,220 30,300 260,320 300,-260", 22.0, colors.skin_deep, 0.85, &skin);
 
     // Hollow of the far cheek, socket and temple on the lit side.
     shade(pen, "-131,-68! -112,-40 -104,-26 -118,-14 -126,-10!", colors.skin_edge, colors.skin_far, &skin);
-    soft(pen, "-122,96 -96,104 -76,140 -72,184 -100,200 -130,140", 9.0, colors.skin_edge, 0.55, &skin);
+    soft(pen, "-126,84 -108,92 -92,130 -88,172 -100,184 -130,140", 7.0, colors.skin_edge, 0.6, &skin);
     soft(pen, "-40,-34 -60,-30 -96,-26 -112,-12 -96,-20 -60,-20 -42,2 -28,10", 3.5, colors.skin_edge, 0.8, &skin);
 
     draw_nose(pen, colors, &skin);
@@ -160,21 +156,21 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     hatch(pen, "30,46 68,48 98,64 92,94 72,126 52,156 40,182 62,190 96,140 118,90 116,56 80,40", hatching, &shadow);
     hatch(pen, "20,-120 14,-66 26,-34 50,-38 44,-70 44,-130", Hatching { seed: 7, ..hatching }, &shadow);
     hatch(pen, "26,214 20,246 4,276 0,300 40,290 60,250 50,220", Hatching { seed: 9, ..hatching }, &shadow);
-    hatch(pen, "-122,100 -102,106 -86,136 -84,168 -104,160", Hatching { seed: 5, length: 22.0, opacity: 0.45, width: 1.1, ..hatching }, &skin);
 
     // The eyes lie deep: a second, darker shadow under the brow.
     soft(pen, "20,-46 60,-50 120,-44 146,-18 138,2 110,-14 80,-22 50,-18 24,8 12,0", 3.0, colors.skin_deep, 0.9, &skin);
     let mut near = colors.eye;
     near.ball = near.ball.lerp(near.ball_shade, 0.42);
     near.ball_shade = near.ball_shade * 0.5;
-    near.glow = rgb(0xff3a22);
+    near.glow = rgb(0xff2e20);
+    near.iris_low = rgb(0xa8241c);
     eye::draw(pen, &FAR_EYE, &colors.eye, pose.open, v2(pose.gaze.x * 0.75, pose.gaze.y));
     eye::draw(pen, &NEAR_EYE, &near, pose.open, pose.gaze);
     ink_all(pen, &["44,31 66,37 92,35", "36,24 46,32 58,38"], Nib::tapered(1.6), line);
     ink_all(pen, &["-54,28 -68,33 -86,31"], Nib::tapered(1.5), colors.skin_edge.lerp(line, 0.4));
 
-    pen.fill("20,-26! 34,-38 60,-50 94,-55 122,-48 148,-28! 122,-39 94,-44 62,-39 38,-25 23,-14!", colors.line);
-    pen.fill("-38,-26! -46,-38 -66,-48 -90,-51 -110,-43 -124,-28! -109,-35 -90,-41 -68,-38 -50,-27 -40,-15!", colors.line);
+    pen.fill("15,-17! 30,-30 60,-42 100,-50 130,-44 153,-25! 128,-37 100,-41 62,-31 36,-18 21,-7!", colors.line);
+    pen.fill("-36,-18! -46,-29 -68,-41 -92,-46 -113,-39 -126,-25! -111,-32 -91,-37 -69,-31 -50,-18 -40,-8!", colors.line);
     // The line between the brows.
     pen.ink("6,-44 1,-30 3,-16", Nib::tapered(1.8), line);
     pen.ink("-24,-40 -21,-30 -24,-20", Nib::tapered(1.4), line);
@@ -182,6 +178,14 @@ fn draw_face(pen: &mut Pen, colors: &Colors, pose: &Pose) -> Mask {
     pen.ink(FACE_LINE, Nib::new(2.6, 0.12, 0.10), line);
     pen.ink("146,104 132,140 104,172", Nib::tapered(1.8), colors.skin_deep);
     skin
+}
+
+fn draw_ear(pen: &mut Pen, colors: &Colors) {
+    let line = colors.skin_line;
+    let ear = pen.fill("180,-10! 194,-34 214,-38 228,-18 226,16 216,48 204,76 190,92 180,70", colors.skin_shade);
+    pen.fill_inside("192,-12 208,-24 220,-12 216,18 202,44 194,66 186,44", colors.skin_deep, &ear);
+    pen.ink("184,-24 200,-38 218,-34 228,-14 226,16 216,48 204,76 190,92", Nib::new(2.4, 0.1, 0.3), line);
+    ink_all(pen, &["196,-18 210,-25 220,-12 214,18", "200,8 206,26 198,44"], Nib::tapered(1.7), line);
 }
 
 fn draw_nose(pen: &mut Pen, colors: &Colors, skin: &Mask) {
@@ -196,7 +200,7 @@ fn draw_nose(pen: &mut Pen, colors: &Colors, skin: &Mask) {
     soft(pen, "2,-20 -4,40 -12,90 -6,110 6,90 10,40 20,0", 5.0, colors.skin_deep, 0.7, skin);
     pen.ink("-23,-14 -27,14 -36,50 -50,88 -61,108 -62,120 -54,127 -44,128", Nib::new(2.2, 0.75, 0.2), line);
     pen.ink("-42,131 -34,127 -24,131", Nib::tapered(3.2), line);
-    pen.ink("-10,104 0,112 1,126 -8,135 -18,134", Nib::tapered(2.2), line);
+    pen.ink("-8,108 -1,117 -2,128 -10,134", Nib::tapered(1.9), line);
 }
 
 fn draw_mouth(pen: &mut Pen, colors: &Colors, pose: &Pose, skin: &Mask) {
@@ -215,11 +219,10 @@ fn draw_mouth(pen: &mut Pen, colors: &Colors, pose: &Pose, skin: &Mask) {
     let lip = pen.mask(&format!("-70,{far:.1}! -50,191 -37,193 -22,190 12,{corner:.1}! -14,199 -36,201 -54,199")).inside(skin);
     pen.canvas.fill(&lip, colors.lip, 0.65);
     pen.ink(&format!("-76,{:.1} -54,197 -37,200 -16,197 {:.1},{corner:.1}", far - 1.0, 16.0 + pose.smile * 5.0), Nib::new(2.7, 0.25, 0.3), line);
-    pen.ink(&format!("{:.1},{:.1} {:.1},{:.1} {:.1},{:.1}", 16.0 + pose.smile * 5.0, corner - 5.0, 21.0 + pose.smile * 6.0, corner + 1.0, 18.0 + pose.smile * 5.0, corner + 8.0), Nib::tapered(1.8), line);
     let low = pose.mouth * 22.0;
     pen.fill_inside(
         &format!("-56,{:.1}! -36,{:.1} -10,{:.1}! -22,{:.1} -42,{:.1}", 215.0 + low, 212.0 + low, 215.0 + low, 222.0 + low, 222.0 + low),
-        colors.skin_shade,
+        colors.skin_edge,
         skin,
     );
     if pose.smile > 0.0 {
@@ -286,47 +289,59 @@ fn draw_back_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
         (18.0, "240,-220 306,-150 318,-60 306,30 286,96 282,140", 2, 1.4),
         (10.0, "230,-120 270,-20 262,70 246,140 250,200", 1, 1.4),
     ];
-    pen.fill("120,-250 230,-240 300,-150 300,-30 270,60 230,110 200,100 180,0", colors.hair.shade);
+    pen.fill("120,-250 230,-240 300,-150 300,-30 270,60 236,130 206,170 190,90 180,0", colors.hair.shade);
     draw_locks(pen, &grown(&guides, 0.6, 0.4, wind, 60), &look(colors, 3));
 }
 
 fn draw_front_hair(pen: &mut Pen, colors: &Colors, wind: &Wind) {
-    const CAP: &str = "-70,-250 -56,-292 0,-326 80,-340 170,-326 250,-276 298,-196 304,-110 284,-40 250,-10 214,-32 196,-52 186,-110 160,-190 110,-250 20,-262";
+    const CAP: &str = "-70,-250 -56,-292 0,-330 80,-348 180,-340 250,-276 298,-196 304,-110 284,-40 250,-10 214,-32 196,-52 186,-110 160,-190 110,-250 20,-262";
     pen.fill(CAP, colors.hair.root);
     let side: [Guide; 7] = [
-        (22.0, "120,-306 210,-292 276,-220 296,-120 280,-30 256,40", 2, 1.3),
-        (24.0, "116,-304 196,-276 252,-206 266,-110 250,-24 232,30", 2, 1.3),
-        (24.0, "112,-302 180,-266 226,-196 238,-110 226,-40 206,-14", 2, 1.3),
-        (22.0, "108,-300 162,-252 196,-180 206,-106 200,-40 186,10", 2, 1.3),
-        (14.0, "106,-298 148,-240 176,-170 188,-96 184,-20 176,46", 2, 1.2),
-        (7.0, "106,-298 140,-236 164,-160 176,-84 172,-10 166,40", 1, 1.2),
-        (5.0, "106,-298 136,-226 156,-150 162,-80 156,-30", 1, 1.0),
+        (28.0, "104,-324 196,-336 278,-262 308,-156 300,-50 264,50", 3, 1.3),
+        (8.0, "112,-312 200,-296 268,-216 286,-110 264,-6 226,64", 1, 1.3),
+        (26.0, "112,-310 188,-290 250,-216 272,-124 262,-36 240,30", 3, 1.3),
+        (24.0, "112,-304 172,-272 224,-202 246,-120 244,-50 230,6", 3, 1.3),
+        (20.0, "111,-298 160,-256 202,-190 222,-116 224,-56 214,-18", 2, 1.3),
+        (6.0, "111,-298 158,-244 194,-172 212,-104 212,-40 196,14", 1, 1.2),
+        (11.0, "111,-296 152,-244 184,-178 200,-110 198,-50 186,0", 1, 1.2),
     ];
     draw_locks(pen, &grown(&side, 0.5, 0.42, wind, 200), &look(colors, 6));
     let fringe: [Guide; 11] = [
-        (26.0, "96,-318 20,-332 -66,-300 -124,-226 -150,-140 -158,-60", 3, 1.4),
-        (28.0, "98,-316 32,-318 -44,-280 -104,-204 -138,-122 -150,-48", 3, 1.5),
-        (28.0, "100,-314 48,-300 -16,-250 -74,-180 -114,-110 -134,-46", 3, 1.5),
-        (9.0, "100,-314 52,-292 -10,-232 -62,-156 -92,-80 -104,-14", 2, 1.5),
-        (27.0, "102,-312 66,-280 16,-222 -34,-160 -76,-104 -104,-66", 3, 1.6),
-        (24.0, "104,-311 86,-266 48,-206 6,-150 -34,-102 -62,-66", 3, 1.6),
-        (8.0, "104,-311 80,-256 40,-190 4,-126 -18,-66 -22,-16", 2, 1.6),
-        (18.0, "105,-310 104,-262 82,-200 50,-144 22,-100 6,-64", 3, 1.7),
-        (6.0, "105,-310 108,-250 94,-180 70,-120 56,-66 58,-28", 1, 1.4),
-        (12.0, "106,-309 126,-260 126,-200 106,-146 82,-102", 2, 1.7),
-        (4.0, "106,-309 138,-250 146,-180 134,-110 120,-60", 1, 1.0),
+        (26.0, "112,-322 34,-342 -58,-318 -124,-246 -156,-152 -168,-66", 3, 1.4),
+        (30.0, "108,-320 44,-334 -40,-302 -108,-226 -144,-134 -156,-46", 3, 1.5),
+        (10.0, "107,-318 50,-326 -26,-282 -88,-200 -122,-106 -128,-24", 2, 1.5),
+        (32.0, "107,-316 60,-322 -10,-274 -74,-196 -118,-116 -140,-56", 3, 1.6),
+        (30.0, "108,-314 74,-300 18,-244 -42,-176 -92,-116 -126,-80", 3, 1.6),
+        (7.0, "108,-314 80,-284 34,-214 -10,-140 -40,-74 -52,-14", 1, 1.6),
+        (24.0, "109,-312 92,-284 52,-228 2,-170 -48,-124 -92,-94", 3, 1.6),
+        (9.0, "109,-311 100,-270 74,-206 42,-144 20,-90 14,-36", 2, 1.6),
+        (13.0, "110,-310 110,-274 86,-226 46,-182 2,-146 -40,-122", 2, 1.7),
+        (4.0, "110,-309 122,-262 116,-200 96,-140 74,-88", 1, 1.0),
+        (3.0, "104,-324 30,-366 -60,-350 -140,-280 -190,-190", 1, 1.0),
     ];
     draw_locks(pen, &grown(&fringe, 0.5, 0.4, wind, 300), &look(colors, 9));
     let courses = ["60,-330 120,-352 200,-342 262,-300", "-40,-310 -110,-272 -156,-200 -172,-120", "280,-200 326,-130 330,-50 316,20"];
     strays(pen, &courses, 0.9, colors.hair.strand, wind, 800);
 }
 
-/// Cold light from the window and a red one from behind.
-pub fn light_in_the_dark(cel: &mut Canvas, scale: f32, window: V3, back: V3) {
-    let edge = cel.rim(v2(-3.0, -2.0) * scale).softened(0.7 * scale);
-    cel.glow(&edge, window, 0.55);
-    let wide = cel.rim(v2(14.0, -3.0) * scale).softened(7.0 * scale);
-    cel.glow(&wide, back, 0.30);
-    let edge = cel.rim(v2(4.0, -2.0) * scale).softened(0.8 * scale);
-    cel.glow(&edge, back, 1.0);
+/// Cold light from the window and a red one from behind. `window_side` is -1 if the window lies on the left, else 1.
+pub fn light_in_the_dark(cel: &mut Canvas, scale: f32, window_side: f32, window: V3, back: V3) {
+    let middle = cel.width as f32 * 0.5;
+    let reach = 420.0 * scale;
+    let share = |x: f32, side: f32| smoothstep(-0.25, 0.35, (x - middle) / reach * side);
+    let lights = [
+        (v2(3.0 * window_side, -2.0), 0.7, window, 0.7, window_side),
+        (v2(12.0 * window_side, -4.0), 6.0, window, 0.25, window_side),
+        (v2(-5.0 * window_side, -2.0), 0.9, back, 1.1, -window_side),
+        (v2(-26.0 * window_side, -6.0), 10.0, back, 0.55, -window_side),
+    ];
+    for (toward, blur, color, strength, side) in lights {
+        let rim = cel.rim(toward * scale).softened(blur * scale);
+        // Strands that already shine catch more of the light, so the edge breaks up like hair does.
+        cel.adjust(|x, y, p| {
+            let structure = 0.35 + 2.6 * saturate(v3(p[0], p[1], p[2]).luminance() * 2.0).sqrt();
+            let amount = rim.at(x as i32, y as i32) * strength * share(x, side) * structure.min(1.6) * p[3];
+            [p[0] + color.x * amount, p[1] + color.y * amount, p[2] + color.z * amount, p[3]]
+        });
+    }
 }

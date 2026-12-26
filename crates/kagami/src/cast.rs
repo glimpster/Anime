@@ -6,3 +6,4 @@ pub mod kagami;
 pub mod mira;
 pub mod palette;
 pub mod profile;
+pub mod varnhagen;

@@ -1,6 +1,6 @@
 use crate::{backdrop, shot};
 use crate::cast::front::{self, Face};
-use crate::cast::{kagami, mira};
+use crate::cast::{kagami, mira, varnhagen};
 use crate::cast::hand::{Hand, HandPose, Sleeve};
 use crate::cast::palette::Palette;
 use crate::cast::profile::{self, Profile};
@@ -49,8 +49,14 @@ pub fn model(name: &str, output: &Path, zoom: Option<[f32; 3]>) -> Result<()> {
             let place = Affine::translate(-x, -y).then(Affine::scale(scale, scale)).then(Affine::translate(960.0, 540.0));
             let pen = Pen::new(&mut canvas, place, 0);
             let mut cel = on_new_cel(&pen, |pen| kagami::draw(pen, &kagami::night(), &kagami::Pose::default()));
-            kagami::light_in_the_dark(&mut cel, scale, rgb(0xbfd6ff), rgb(0xff2a30));
+            kagami::light_in_the_dark(&mut cel, 1.0, -1.0, rgb(0xbfd6ff), rgb(0xff2a30));
             canvas.over(&cel, 1.0);
+        }
+        "varnhagen" => {
+            canvas.flood(rgb(0x2a1a1c));
+            let [scale, x, y] = zoom.unwrap_or([1.2, 90.0, 80.0]);
+            let place = Affine::translate(-x, -y).then(Affine::scale(scale, scale)).then(Affine::translate(960.0, 540.0));
+            varnhagen::draw(&mut Pen::new(&mut canvas, place, 0), &varnhagen::firelight(), &varnhagen::Pose::default());
         }
         "profile" => {
             let palette = Palette::neutral();
@@ -102,6 +108,8 @@ pub fn still(name: &str, time: f32, output: &Path) -> Result<()> {
     let (width, height) = (1920, 1080);
     let picture = match name {
         "mira" => shot::mira_evening(time, width, height),
+        "kagami" => shot::kagami_night(time, width, height),
+        "varnhagen" => shot::varnhagen_fire(time, width, height),
         _ => return Err(Error::other(format!("there is no shot called '{name}'"))),
     };
     write_png(output, &picture, width, height)
