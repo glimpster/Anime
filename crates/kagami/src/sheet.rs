@@ -42,6 +42,10 @@ pub fn model(name: &str, output: &Path, zoom: Option<[f32; 3]>) -> Result<()> {
         "ren" => portrait(&mut canvas, &studies::ren(), zoom.unwrap_or([25.0, 2.0, 1.5])),
         "shiori" => portrait(&mut canvas, &studies::shiori(), zoom.unwrap_or([25.0, 2.0, 1.5])),
         "genzo" => portrait(&mut canvas, &studies::genzo(), zoom.unwrap_or([25.0, 2.0, 1.5])),
+        "aoi-moods" => moods(&mut canvas, &studies::aoi()),
+        "ren-moods" => moods(&mut canvas, &studies::ren()),
+        "shiori-moods" => moods(&mut canvas, &studies::shiori()),
+        "genzo-moods" => moods(&mut canvas, &studies::genzo()),
         "elders" => studies(&mut canvas, &[studies::shiori(), studies::genzo()]),
         "studies" => studies(&mut canvas, &[studies::aoi(), studies::ren()]),
         "lena" => portrait(&mut canvas, &people::lena(), zoom.unwrap_or([25.0, 2.0, 1.5])),
@@ -61,9 +65,8 @@ fn turnaround(canvas: &mut Canvas, person: &Person) {
         let place = Affine::scale(0.80, 0.80).then(Affine::translate(240.0 + 480.0 * (i % 4) as f32, 250.0 + 540.0 * (i / 4) as f32));
         let head = Stance { turn, nod, tilt: 0.0, pivot: NAPE };
         let chest = Stance { turn: turn * 0.6, nod: 0.0, tilt: 0.0, pivot: SPINE };
-        let acting = Acting { head, chest, open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.0, brows: v2(0.0, 0.0), wind: Wind::STILL, scene: None };
         let pen = Pen::new(canvas, place, 0);
-        let cel = on_new_cel(&pen, |pen| figure::draw(pen, person, &acting, &Light::STUDIO));
+        let cel = on_new_cel(&pen, |pen| figure::draw(pen, person, &Acting::calm(head, chest), &Light::STUDIO));
         canvas.over(&cel, 1.0);
     }
 }
@@ -71,24 +74,50 @@ fn turnaround(canvas: &mut Canvas, person: &Person) {
 /// Front, three-quarter view and profile of several people in rows.
 fn studies(canvas: &mut Canvas, people: &[Person]) {
     let turns = [0.0, QUARTER, FRAC_PI_2];
-    let (width, height) = (canvas.width / turns.len(), canvas.height / people.len());
-    let views: Vec<(usize, usize)> = (0..people.len()).flat_map(|row| (0..turns.len()).map(move |column| (row, column))).collect();
-    let cels: Vec<Canvas> = views
-        .par_iter()
-        .map(|(row, column)| {
-            let turn = turns[*column];
+    let views = people.iter().flat_map(|person| {
+        turns.map(|turn| {
             let head = Stance { turn, nod: 0.0, tilt: 0.0, pivot: NAPE };
             let chest = Stance { turn: turn * 0.6, nod: 0.0, tilt: 0.0, pivot: SPINE };
-            let acting = Acting { head, chest, open: 1.0, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.0, brows: v2(0.0, 0.0), wind: Wind::STILL, scene: None };
+            (*person, Acting::calm(head, chest))
+        })
+    });
+    grid(canvas, turns.len(), 680.0, &views.collect::<Vec<_>>());
+}
+
+/// The face of one person in eight moods.
+fn moods(canvas: &mut Canvas, person: &Person) {
+    let mood = |turn: f32, nod: f32, tilt: f32| {
+        let head = Stance { turn, nod, tilt, pivot: NAPE };
+        Acting::calm(head, Stance { turn: turn * 0.4, nod: 0.0, tilt: 0.0, pivot: SPINE })
+    };
+    let moods = [
+        Acting { smile: 0.55, open: 0.92, brows: v2(0.0, 0.25), ..mood(0.35, 0.0, -0.05) },
+        Acting { smile: 1.0, mouth: 0.75, open: 0.0, brows: v2(-0.15, 0.6), ..mood(0.30, -0.06, 0.08) },
+        Acting { mouth: 0.55, open: 1.18, brows: v2(-0.2, 1.0), ..mood(0.10, 0.0, 0.0) },
+        Acting { smile: -0.45, open: 0.80, brows: v2(1.0, -0.35), gaze: v2(-3.0, 0.0), ..mood(0.45, 0.14, 0.0) },
+        Acting { smile: -0.55, open: 0.72, brows: v2(-0.9, 0.0), gaze: v2(-3.0, 4.0), ..mood(-0.30, 0.16, 0.08) },
+        Acting { smile: -0.30, mouth: 0.90, open: 1.05, brows: v2(1.0, 0.0), ..mood(0.50, -0.05, 0.0) },
+        Acting { open: 0.45, gaze: v2(0.0, 6.0), smile: 0.1, ..mood(0.40, 0.20, -0.06) },
+        Acting { open: 0.0, smile: 0.25, ..mood(-0.45, -0.14, 0.10) },
+    ];
+    grid(canvas, 4, 640.0, &moods.map(|acting| (*person, acting)));
+}
+
+/// Draws people side by side, each on a cel of its own. `tall` is the height of one cel in drawing units.
+fn grid(canvas: &mut Canvas, columns: usize, tall: f32, views: &[(Person, Acting)]) {
+    let (width, height) = (canvas.width / columns, canvas.height / views.len().div_ceil(columns));
+    let scale = height as f32 / tall;
+    let place = Affine::scale(scale, scale).then(Affine::translate(0.5 * width as f32, 0.46 * height as f32));
+    let cels: Vec<Canvas> = views
+        .par_iter()
+        .map(|(person, acting)| {
             let mut cel = Canvas::new(width, height);
-            let scale = height as f32 / 680.0;
-            let place = Affine::scale(scale, scale).then(Affine::translate(0.5 * width as f32, 0.46 * height as f32));
-            figure::draw(&mut Pen::new(&mut cel, place, 0), &people[*row], &acting, &Light::STUDIO);
+            figure::draw(&mut Pen::new(&mut cel, place, 0), person, acting, &Light::STUDIO);
             cel
         })
         .collect();
-    for ((row, column), cel) in views.iter().zip(&cels) {
-        let corner = Affine::translate((column * width) as f32, (row * height) as f32);
+    for (i, cel) in cels.iter().enumerate() {
+        let corner = Affine::translate((i % columns * width) as f32, (i / columns * height) as f32);
         canvas.over(&cel.placed(corner, canvas.width, canvas.height), 1.0);
     }
 }
@@ -99,7 +128,7 @@ fn portrait(canvas: &mut Canvas, person: &Person, view: [f32; 3]) {
     let place = Affine::translate(0.0, -20.0).then(Affine::scale(scale, scale)).then(Affine::translate(960.0, 540.0));
     let head = Stance { turn: turn.to_radians(), nod: nod.to_radians(), tilt: -0.05, pivot: NAPE };
     let chest = Stance { turn: turn.to_radians() * 0.4 - 0.15, nod: 0.0, tilt: 0.0, pivot: SPINE };
-    let acting = Acting { head, chest, open: 0.9, gaze: v2(0.0, 0.0), mouth: 0.0, smile: 0.2, brows: v2(0.0, 0.0), wind: Wind::STILL, scene: None };
+    let acting = Acting { open: 0.9, smile: 0.2, ..Acting::calm(head, chest) };
     let mut pen = Pen::new(canvas, place, 0);
     // Close shots are drawn on larger paper with the same pencil.
     pen.weight = (1.7 / scale).clamp(0.6, 1.0);

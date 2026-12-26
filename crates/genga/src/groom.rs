@@ -77,8 +77,6 @@ struct Strand {
     spread: f32,
     /// Order of painting: far first.
     order: f32,
-    /// How much its middle faces the viewer, -1..1.
-    facing: f32,
     /// The share of its length, from the root, that faces the viewer.
     seen: f32,
     light: f32,
@@ -90,6 +88,7 @@ pub struct Groomed {
 }
 
 const STEPS: usize = 28;
+
 
 fn guide(specification: &str) -> Vec<V3> {
     let knots: Vec<[f32; 3]> = specification
@@ -162,6 +161,8 @@ pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward
                 let middle = STEPS * 3 / 5;
                 let mean = |values: &[V3], pick: &dyn Fn(&V3) -> f32| values.iter().map(pick).sum::<f32>() / values.len() as f32;
                 let facing = outward[middle].z;
+                // Locks go on a little past the edge of the head. Those that lie mostly behind it end before the edge.
+                let past = lerp(0.08, -0.30, smoothstep(-0.45, -0.20, facing));
                 let wide = lerp(0.42, 1.0, smoothstep(0.0, 0.75, facing.abs()));
                 let flat_spine: Vec<V2> = spine.iter().map(|p| flat(*p)).collect();
                 let mut lock = Lock::along(tuft.half_width * wide * (1.0 + random(6) * 0.5), tuft.root, 0.42, flat_spine);
@@ -173,8 +174,7 @@ pub fn groom(style: &[Tuft], head: &Sculpt, stance: &Stance, wind: &Wind, toward
                     split: tuft.split,
                     spread: tuft.spread,
                     order: mean(&spine, &|p| p.z) + tuft.layer * 40.0 + random(7) * 10.0,
-                    facing,
-                    seen: outward.iter().take_while(|n| n.z > -0.05).count() as f32 / (STEPS + 1) as f32,
+                    seen: outward.iter().take_while(|n| n.z > past).count() as f32 / (STEPS + 1) as f32,
                     light: mean(&outward, &|n| n.dot(toward.normalized())),
                     seed,
                 });
@@ -208,7 +208,7 @@ impl Groomed {
             let mut locks = vec![strand.lock.clone()];
             locks.extend(strand.lock.split(strand.split, strand.spread, strand.seed));
             // A lock that is combed around the head shows its first part in front.
-            if !behind && strand.facing < 0.0 {
+            if !behind && strand.seen < 1.0 {
                 locks = locks.into_iter().filter_map(|lock| lock.until(strand.seen)).collect();
             }
             draw_locks(pen, &locks, &look);

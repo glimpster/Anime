@@ -131,7 +131,7 @@ impl Lock {
     pub fn until(mut self, share: f32) -> Option<Lock> {
         let [from, to] = self.span;
         let seen = saturate((share - from) / (to - from));
-        if seen * (to - from) < 0.08 {
+        if seen * (to - from) < 0.12 {
             return None;
         }
         let steps = self.spine.len() - 1;

@@ -71,10 +71,16 @@ pub struct EyeShape {
     pub glint_size: V2,
 }
 
-fn between(open: &str, closed: &str, amount: f32) -> Vec<V2> {
+/// The line of a lid that is open by `amount`. In joy the cheeks push the closed lids up into an arc.
+fn between(open: &str, closed: &str, amount: f32, joy: f32) -> Vec<V2> {
     let (a, b) = (curve(open), curve(closed));
     assert_eq!(a.len(), b.len(), "the open and the closed lid need the same number of points");
-    a.iter().zip(&b).map(|(a, b)| b.lerp(*a, amount)).collect()
+    let (inner, outer) = (b[0], b[b.len() - 1]);
+    let lifted = |p: V2| {
+        let level = lerp(inner.y, outer.y, (p.x - inner.x) / (outer.x - inner.x));
+        v2(p.x, lerp(p.y, level - 1.1 * (p.y - level), joy))
+    };
+    a.iter().zip(&b).map(|(a, b)| lifted(*b).lerp(*a, amount)).collect()
 }
 
 fn pick(line: &[V2], t: f32) -> V2 {
@@ -88,8 +94,8 @@ fn pick(line: &[V2], t: f32) -> V2 {
 pub struct Glance<'a> {
     /// 0 is closed, 1 is the normal gaze.
     pub open: f32,
-    /// How far the cheek pushes the lower lid up, 0..1.
-    pub squint: f32,
+    /// How far a smile pushes the lids up, 0..1.
+    pub joy: f32,
     /// Moves the iris, in drawing units.
     pub gaze: V2,
     /// What the eye looks at. It mirrors in the lens.
@@ -99,10 +105,10 @@ pub struct Glance<'a> {
 }
 
 pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, glance: Glance) {
-    let Glance { open, squint, gaze, scene, side } = glance;
+    let Glance { open, joy, gaze, scene, side } = glance;
     let shine = v2(shape.glint.x * side, shape.glint.y);
-    let upper = between(shape.upper, shape.upper_closed, open);
-    let lower = between(shape.lower, shape.lower_closed, open * (1.0 - 0.42 * squint));
+    let upper = between(shape.upper, shape.upper_closed, open, joy);
+    let lower = between(shape.lower, shape.lower_closed, open * (1.0 - 0.34 * joy), joy * (1.0 - open));
     let unit = pen.unit();
     let opening: Vec<V2> = upper.iter().copied().chain(lower.iter().rev().copied()).collect();
 
@@ -113,7 +119,8 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, glance: Glance) {
         pen.canvas.fill(&ball, paint, 1.0);
 
         let center = shape.iris + gaze;
-        let size = shape.iris_size;
+        // In fright the iris looks smaller, because more white shows around it.
+        let size = shape.iris_size * (1.0 - 0.7 * (open - 1.0).max(0.0));
         let disc = |pen: &Pen, offset: V2, share: V2| {
             pen.mask_of(Path::ellipse(center + offset, size.x * share.x, size.y * share.y)).inside(&ball)
         };
@@ -194,6 +201,7 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, glance: Glance) {
     let mut lash: Vec<V2> = upper.clone();
     let corner = upper[count - 1];
     let above = corner - (upper[count - 1] - upper[count - 3]).normalized().perpendicular() * (up * lash_at(1.0));
+    let lifted = lerp(open, 1.0, joy);
     let wing = corner + v2(shape.wing.x, lerp(shape.wing.y * -0.4 + 3.0, shape.wing.y, open));
     lash.extend(smooth_curve(&[corner, corner.lerp(wing, 0.5) + v2(0.0, 1.6), wing]));
     lash.extend(smooth_curve(&[wing, wing.lerp(above, 0.5) + v2(0.0, 1.2), above]));
@@ -206,7 +214,7 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, glance: Glance) {
     pen.canvas.fill(&lash.softened(1.3 * unit), tone.lash_soft, 0.5);
     pen.canvas.fill(&lash, tone.lash, 1.0);
     for (t, tip) in shape.spikes {
-        let tip = v2(tip.x, lerp(-tip.y * 0.8 + 4.0, tip.y, open));
+        let tip = v2(tip.x, lerp(-tip.y * 0.8 + 4.0, tip.y, lifted));
         let (a, b) = (pick(&upper, t - 0.04), pick(&upper, t + 0.04));
         let root = pick(&upper, *t);
         let hollow = |side: V2| side.lerp(root + tip, 0.42) + v2(0.0, 1.8);
@@ -225,6 +233,6 @@ pub fn draw(pen: &mut Pen, shape: &EyeShape, tone: &EyeTone, glance: Glance) {
 
     let [from, to] = shape.lower_line.map(|share| (share * (lower.len() - 1) as f32) as usize);
     pen.ink_points(&lower[from..=to], Nib::new(2.3, 0.45, 0.25), tone.lash_soft.lerp(tone.lash, 0.65));
-    let crease = between(shape.crease, shape.crease_closed, open);
+    let crease = between(shape.crease, shape.crease_closed, lerp(open, 1.0, 0.55 * joy), 0.0);
     pen.ink_points(&crease, Nib::new(1.7, 0.45, 0.4), tone.crease);
 }

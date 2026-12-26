@@ -144,6 +144,8 @@ pub struct Sculpt {
     slant: f32,
     nose: Option<Nose>,
     hills: &'static [Hill],
+    /// Height where the open jaw begins, and how far the chin sinks.
+    jaw: [f32; 2],
 }
 
 impl Sculpt {
@@ -179,7 +181,19 @@ impl Sculpt {
             slant: plan.slant,
             nose: plan.nose,
             hills: plan.hills,
+            jaw: [bottom, 0.0],
         }
+    }
+
+    /// Lets the chin sink by `drop`. Everything below the height `mouth` moves with it, the more the further it lies
+    /// from the joint below the ear. Drawings on the front chart still use the places of the closed jaw.
+    pub fn with_open_jaw(self, mouth: f32, drop: f32) -> Sculpt {
+        Sculpt { jaw: [mouth, drop], ..self }
+    }
+
+    fn sunk(&self, p: V3) -> V3 {
+        let [mouth, drop] = self.jaw;
+        p + v3(0.0, drop, -0.35 * drop) * (smoothstep(mouth, lerp(mouth, self.bottom, 0.5), p.y) * smoothstep(-30.0, 75.0, p.z))
     }
 
     /// The point at an angle around the upright axis and at a height, without nose and hills, pushed outward by `gap`.
@@ -237,12 +251,12 @@ impl Sculpt {
                 .map(|ring| {
                     let share = ring as f32 / RINGS as f32;
                     let sideways = |angle: f32| stance.apply(self.smooth_surface(angle, share)).x * side;
-                    // The edge lies where the surface stops moving outward.
+                    // The edge is the place that lies farthest out. A small bulge on the way there is no edge.
                     let steps = 48;
                     (1..=steps)
                         .map(|k| side * FRAC_PI_2 * 1.15 * k as f32 / steps as f32)
-                        .find(|angle| sideways(*angle) < sideways(*angle - side * 0.02))
-                        .unwrap_or(side * PI * 0.55)
+                        .max_by(|a, b| sideways(*a).total_cmp(&sideways(*b)))
+                        .unwrap_or(side * FRAC_PI_2)
                 })
                 .collect()
         };
@@ -348,10 +362,10 @@ const BACK: f32 = 2.05;
 impl Form for Sculpt {
     fn surface(&self, around: f32, height: f32) -> V3 {
         let p = self.with_hills(self.smooth_surface(around, height), around, height, |_| true);
-        p + v3(0.0, 0.0, self.nose_at(v2(p.x, p.y)) * smoothstep(-0.35, 0.1, around.cos()))
+        self.sunk(p + v3(0.0, 0.0, self.nose_at(v2(p.x, p.y)) * smoothstep(-0.35, 0.1, around.cos())))
     }
 
     fn lit_surface(&self, around: f32, height: f32) -> V3 {
-        self.with_hills(self.section(around, height, &self.lit_front), around, height, |hill| hill.shaded)
+        self.sunk(self.with_hills(self.section(around, height, &self.lit_front), around, height, |hill| hill.shaded))
     }
 }

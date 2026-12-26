@@ -64,9 +64,9 @@ const FAIR: SkinTone = SkinTone::of(rgb(0xfbe3d4), rgb(0xd7a29d), rgb(0x4b2a30))
 
 const TIED_HAIR: &[Tuft] = &[
     // The tail at the neck. Then the hair falls to both sides of the part and runs back to it, over the ears.
-    Tuft::new("166,20,12 168,45,48 170,64,88 173,130,100 177,250,72", "194,20,12 192,45,52 190,64,94 187,130,110 183,300,84", 4, 22.0).rooted(0.45).wavy(8.0).cut(2, 1.0).airy(0.7),
+    Tuft::new("168,22,16 169,40,36 171,62,60 174,130,76 177,250,58", "192,22,16 191,40,38 189,62,64 186,130,84 183,300,66", 5, 21.0).rooted(0.75).wavy(8.0).cut(2, 1.0).airy(0.7),
     Tuft::new("10,-212,30 90,-209,36 124,-180,36 146,-120,34 168,-44,26 179,8,20", "-4,-200,24 34,-201,34 82,-177,36 124,-116,34 160,-34,24 178,16,18", 4, 25.0).both().rooted(0.06).full(1.2).loose(0.35).cut(2, 0.95).airy(0.08),
-    Tuft::new("80,-22,2 98,-42,10 126,-26,16 152,6,18 178,34,16", "47,-103,3 72,-128,20 106,-102,26 146,-42,24 178,28,18", 4, 18.0).both().on(0.4).rooted(0.05).full(1.2).loose(0.35).cut(2, 0.95).airy(0.08),
+    Tuft::new("86,-36,2 100,-50,10 126,-28,16 152,6,18 178,34,16", "47,-103,3 72,-128,20 106,-102,26 146,-42,24 178,28,18", 4, 18.0).both().on(0.4).rooted(0.05).full(1.2).loose(0.35).cut(2, 0.95).airy(0.08),
     Tuft::new("47,-103,3 72,-130,21 106,-104,26 146,-44,24 178,26,18", "0,-131,3 28,-150,25 62,-116,30 104,-62,28 150,4,20 178,30,18", 3, 21.0).both().on(0.8).rooted(0.05).full(1.2).loose(0.35).cut(2, 0.95).airy(0.08),
     Tuft::new("-4,-130,4 26,-150,26 60,-118,31 102,-64,29 150,4,21 178,28,18", "-4,-200,24 32,-200,34 80,-176,37 124,-116,35 160,-34,25 178,14,20", 6, 25.0).both().on(0.6).rooted(0.06).full(1.2).loose(0.35).cut(2, 0.95).airy(0.08),
     // Loose strands open like a curtain over the forehead.
@@ -98,7 +98,7 @@ pub fn aoi() -> Person {
         hair_tone: HairTone::of(rgb(0x5b4038), rgb(0xe0b592)),
         volume: [30.0, 24.0],
         gloss: Gloss::Streaks,
-        hairline: &[(0.0, -127.0), (14.0, -126.0), (32.0, -115.0), (58.0, -84.0), (76.0, -44.0), (88.0, 6.0), (100.0, -30.0), (125.0, 40.0), (180.0, 90.0)],
+        hairline: &[(0.0, -127.0), (14.0, -126.0), (32.0, -114.0), (47.0, -98.0), (62.0, -72.0), (76.0, -40.0), (88.0, 10.0), (100.0, -30.0), (125.0, 10.0), (150.0, 28.0), (180.0, 34.0)],
         glasses: None,
         chest: SLIM_CHEST,
         throat: Throat { neck: &["44,190 34,226 12,260.56"], chest: &["16,272 40,272 90,284 150,302"] },
@@ -165,6 +165,7 @@ const UNRULY_HAIR: &[Tuft] = &[
     // The long side falls over the brow in a few locks of unequal length.
     Tuft::new("24,-204,36 -16,-190,48 -54,-150,48 -76,-92,38 -86,-10,20", "26,-202,36 4,-180,52 -22,-142,54 -44,-92,44 -58,-26,24", 5, 27.0).on(3.0).rooted(0.20).cut(3, 1.3).wavy(8.0),
     Tuft::new("28,-200,36 36,-176,52 46,-138,54 52,-96,44 54,-44,26", "28,-200,36 26,-176,54 28,-138,56 26,-100,46 18,-54,28", 3, 17.0).on(3.5).rooted(0.20).cut(2, 1.35).wavy(8.0),
+    Tuft::new("27,-200,36 16,-176,50 12,-138,52 6,-104,42 2,-66,26", "29,-200,36 32,-176,50 34,-138,52 34,-104,42 32,-74,26", 4, 11.0).on(3.2).rooted(0.20).cut(1, 1.0).wavy(8.0),
     Tuft::new("27,-200,36 10,-178,54 -8,-140,56 -22,-90,46 -36,-10,24", "28,-200,36 18,-176,54 10,-138,58 2,-92,48 -8,-30,26", 3, 21.0).on(4.0).rooted(0.20).cut(2, 1.35).wavy(9.0),
     // Loose locks break the outline.
     Tuft::new("170,-190,32 160,-150,50 150,-96,54 146,-30,58", "30,-204,34 50,-186,52 74,-146,58 92,-92,60", 7, 10.0).both().on(2.0).rooted(0.10).loose(0.9).cut(1, 1.0),
@@ -193,7 +194,7 @@ pub fn ren() -> Person {
         hair_tone: HairTone::of(rgb(0x3f383b), rgb(0x7f8898)),
         volume: [40.0, 22.0],
         gloss: Gloss::Streaks,
-        hairline: &[(0.0, -152.0), (34.0, -150.0), (54.0, -110.0), (70.0, -52.0), (80.0, -24.0), (89.0, 34.0), (94.0, 6.0), (100.0, -30.0), (125.0, 50.0), (180.0, 96.0)],
+        hairline: &[(0.0, -150.0), (16.0, -148.0), (30.0, -138.0), (54.0, -106.0), (70.0, -52.0), (80.0, -24.0), (89.0, 34.0), (94.0, 6.0), (100.0, -30.0), (125.0, 50.0), (180.0, 96.0)],
         glasses: None,
         chest: BROAD_CHEST,
         throat: Throat { neck: &["58,200 42,244 14,284"], chest: &["16,292 50,294 110,310 180,330"] },
@@ -237,6 +238,8 @@ const BOBBED_HAIR: &[Tuft] = &[
     Tuft::new("28,-206,38 -4,-196,48 -44,-160,50 -70,-104,44 -82,-40,36 -84,50,24", "28,-142,8 12,-158,30 -14,-140,42 -40,-98,40 -56,-50,32 -66,0,18", 7, 25.0).on(3.0).rooted(0.25).cut(3, 1.05).full(2.0).loose(0.25),
     Tuft::new("28,-200,38 6,-186,50 -26,-148,52 -50,-100,46 -64,-50,36 -70,-2,22", "30,-200,38 20,-180,52 0,-144,54 -22,-104,48 -38,-62,38 -48,-26,24", 4, 19.0).on(4.0).rooted(0.25).cut(2, 1.15).full(1.7).loose(0.35),
     Tuft::new("32,-206,38 58,-190,48 78,-146,46 86,-80,38 88,0,30 84,90,18", "32,-142,8 44,-154,30 58,-124,38 66,-80,36 70,-24,28 74,36,14", 6, 21.0).on(2.5).rooted(0.25).cut(3, 1.05).full(2.0).loose(0.25),
+    // The short side falls softly over the temple.
+    Tuft::new("31,-200,38 46,-184,48 62,-146,48 74,-94,40 80,-40,30 84,20,18", "28,-200,38 28,-182,52 32,-146,54 42,-102,46 56,-58,34 70,-8,20", 6, 19.0).on(4.0).rooted(0.25).cut(2, 1.15).full(1.7).loose(0.35),
 ];
 
 /// A woman of about 35 with a bob.
@@ -262,7 +265,7 @@ pub fn shiori() -> Person {
         hair_tone: HairTone::of(rgb(0x3a3547), rgb(0x9aa2c8)),
         volume: [40.0, 22.0],
         gloss: Gloss::Dashes,
-        hairline: &[(0.0, -132.0), (20.0, -127.0), (40.0, -123.0), (58.0, -90.0), (76.0, -44.0), (88.0, 6.0), (100.0, -30.0), (125.0, 40.0), (180.0, 90.0)],
+        hairline: &[(0.0, -130.0), (20.0, -128.0), (36.0, -116.0), (54.0, -90.0), (76.0, -44.0), (88.0, 6.0), (100.0, -30.0), (125.0, 40.0), (180.0, 90.0)],
         glasses: None,
         chest: SLIM_CHEST,
         throat: Throat { neck: &["44,190 34,226 12,260.56"], chest: &["16,272 40,272 90,284 150,302"] },
@@ -346,5 +349,31 @@ pub fn genzo() -> Person {
         chest: BROAD_CHEST,
         throat: Throat { neck: &["58,200 42,244 14,284", "20,196 24,223.2 14,242.4"], chest: &["16,292 50,294 110,310 180,330"] },
         outfit: Outfit { base: DARK_WOOL, neckline: "-130,242.4! 130,242.4! 104,300 60,342 0,364 -60,342 -104,300!", collar: None, panels: &[], folds: &[] },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use genga::figure::{NAPE, eye_frame};
+    use genga::form::Stance;
+    use genga::sculpt::Sculpt;
+
+    #[test]
+    fn the_near_eye_keeps_its_place_and_a_natural_width_while_the_head_turns() {
+        for person in [aoi(), ren(), shiori(), genzo()] {
+            let head = Sculpt::new(&person.head);
+            let mut last = 1.0;
+            for degrees in 0..=90 {
+                let stance = Stance { turn: (degrees as f32).to_radians(), nod: 0.0, tilt: 0.0, pivot: NAPE };
+                // The chart moves places behind the edge of the face onto the edge. The near eye never lies there.
+                let moved = (head.chart(&stance)(person.eye_at) - stance.see(head.face(person.eye_at))).length();
+                assert!(moved < 0.5, "at {degrees} degrees the eye is {moved} away from its place");
+                let width = eye_frame(&head, &stance, person.eye_at, person.eye_size).across.length();
+                assert!((0.36..1.2).contains(&width), "at {degrees} degrees the eye has {width} of its width");
+                assert!((width - last).abs() < 0.08, "at {degrees} degrees the width jumps from {last} to {width}");
+                last = width;
+            }
+        }
     }
 }
